@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "rerank_score": 2.5,
+      "title": "Rust async patterns",
+      "url": "https://blog.rust-lang.org/async-patterns",
+      "snippet": "Common patterns for async Rust.",
+      "summary": "A deep dive into async Rust.",
+      "site_name": "Rust Blog",
+      "site_icon": "https://blog.rust-lang.org/favicon.ico",
+      "date": "2026-11-20T08:00:00Z",
+      "authority": 3
+    },
+    {
+      "rerank_score": 1.8,
+      "title": "Tokio tutorial",
+      "url": "https://tokio.rs/tokio/tutorial",
+      "snippet": "Learn Tokio step by step.",
+      "summary": "The official Tokio tutorial.",
+      "site_name": "Tokio",
+      "site_icon": "https://tokio.rs/favicon.ico",
+      "date": "2026-11-15T10:30:00Z",
+      "authority": 2
+    }
+  ]
+}

@@ -97,6 +97,13 @@ class Settings:
     weather_enabled: bool = True
     weather_timeout_seconds: int = 5
     weather_default_place: str = ""
+    web_search_enabled: bool = True
+    web_search_timeout_seconds: int = 5
+    web_search_default_limit: int = 5
+    web_search_max_limit: int = 10
+    web_search_fallback: str = "deepseek"
+    web_search_tavily_api_key: str = ""
+    web_search_deepseek_api_key: str = ""
 
     @property
     def dotenv_path(self) -> Path:
@@ -176,6 +183,11 @@ def load_settings(
             f"BYO_PROVIDER is {provider!r}; this build speaks {' or '.join(PROVIDERS)}."
         )
     base_url = (merged.get("BYO_BASE_URL") or "").strip() or None
+    fallback = (merged.get("BYO_WEB_SEARCH_FALLBACK") or "deepseek").strip().lower()
+    if fallback not in ("deepseek", "none"):
+        raise ConfigError(
+            f"BYO_WEB_SEARCH_FALLBACK is {fallback!r}; expected 'deepseek' or 'none'."
+        )
     return Settings(
         home=home_path,
         provider=provider,
@@ -194,6 +206,19 @@ def load_settings(
             30, _int(merged, "BYO_WEATHER_TIMEOUT_SECONDS", 5)
         ),
         weather_default_place=(merged.get("BYO_WEATHER_DEFAULT_PLACE") or "").strip(),
+        web_search_enabled=_bool(merged, "BYO_WEB_SEARCH_ENABLED", True),
+        web_search_timeout_seconds=min(
+            15, max(1, _int(merged, "BYO_WEB_SEARCH_TIMEOUT_SECONDS", 5))
+        ),
+        web_search_default_limit=max(
+            1, _int(merged, "BYO_WEB_SEARCH_DEFAULT_LIMIT", 5)
+        ),
+        web_search_max_limit=min(
+            10, max(1, _int(merged, "BYO_WEB_SEARCH_MAX_LIMIT", 10))
+        ),
+        web_search_fallback=fallback,
+        web_search_tavily_api_key=(merged.get("BYO_WEB_SEARCH_TAVILY_API_KEY") or "").strip(),
+        web_search_deepseek_api_key=(merged.get("BYO_WEB_SEARCH_DEEPSEEK_API_KEY") or "").strip(),
     )
 
 

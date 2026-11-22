@@ -38,7 +38,7 @@ context, the loop and tools, the reply, the memory stores, the trajectory and sp
 part when its step actually starts and keeps it lit for as long as the step runs — a two-second
 model call is a two-second light, not a pulse — and every round and tool call stays countable. From
 the browser or the terminal, the map is a projection of the recorded turn, never a re-enactment. Click a node to open its view —
-the Tools node opens the Tools view (the seven tools the model can call, plus what recent calls produced), the
+the Tools node opens the Tools view (the eight tools the model can call, plus what recent calls produced), the
 memory nodes open the Memory view (the gate's calls, facts, episodes, consolidation); click a loop or reply
 (or a turn in the list) to read one turn's summary, one-axis timeline, hotspots and raw record. Evals and release stay command-line tools and are deliberately not on the
 map.
@@ -54,6 +54,12 @@ every number with its unit. It refuses to guess between same-named cities — it
 candidates — and says when the service is unavailable instead of inventing a reading. Disable it
 with `BYO_WEATHER_ENABLED=false`; the timeout and an optional default city are the other two
 weather settings.
+
+Web search is the eighth tool. `web_search` asks the web through Tavily (free, 1,000 credits a
+month, no card) and returns titled, URL-cited snippets with a retrieval time. Results are
+untrusted excerpts: the reply cites every URL it relies on and says when they did not answer.
+When the Tavily free quota is exhausted (HTTP 432), the tool falls back once to the DeepSeek
+Search API — paid, opt-in via `BYO_WEB_SEARCH_DEEPSEEK_API_KEY`, off by default.
 
 ## What lives where
 

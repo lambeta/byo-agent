@@ -24,6 +24,13 @@ EXPECTED = {
     "BYO_WEATHER_ENABLED",
     "BYO_WEATHER_TIMEOUT_SECONDS",
     "BYO_WEATHER_DEFAULT_PLACE",
+    "BYO_WEB_SEARCH_ENABLED",
+    "BYO_WEB_SEARCH_TIMEOUT_SECONDS",
+    "BYO_WEB_SEARCH_DEFAULT_LIMIT",
+    "BYO_WEB_SEARCH_MAX_LIMIT",
+    "BYO_WEB_SEARCH_FALLBACK",
+    "BYO_WEB_SEARCH_TAVILY_API_KEY",
+    "BYO_WEB_SEARCH_DEEPSEEK_API_KEY",
 }
 
 
@@ -52,6 +59,11 @@ def test_documented_numeric_defaults_match_the_code(settings):
     assert values["BYO_PROVIDER"] == loaded.provider
     assert int(values["BYO_WEATHER_TIMEOUT_SECONDS"]) == loaded.weather_timeout_seconds
     assert loaded.weather_enabled is True
+    assert int(values["BYO_WEB_SEARCH_TIMEOUT_SECONDS"]) == loaded.web_search_timeout_seconds
+    assert int(values["BYO_WEB_SEARCH_DEFAULT_LIMIT"]) == loaded.web_search_default_limit
+    assert int(values["BYO_WEB_SEARCH_MAX_LIMIT"]) == loaded.web_search_max_limit
+    assert values["BYO_WEB_SEARCH_FALLBACK"] == loaded.web_search_fallback
+    assert loaded.web_search_enabled is True
 
 
 def test_runtime_dependency_budget():

@@ -17,6 +17,12 @@ def test_value_shapes_are_redacted():
     assert "[redacted]" in text["output"]
 
 
+def test_tavily_key_shape_is_redacted():
+    text = redact({"output": "key tvly-abcdefgh12345678xyz leaked"})
+    assert "tvly-" not in text["output"]
+    assert "[redacted]" in text["output"]
+
+
 def test_redaction_is_idempotent():
     value = {"content": "sk-ant-abcdefgh12345678", "api_key": "x"}
     assert redact(redact(value)) == redact(value)

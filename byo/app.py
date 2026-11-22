@@ -41,6 +41,9 @@ class Agent:
         memory=AUTO,
         weather_client=None,
         weather_clock=None,
+        web_search_client=None,
+        web_search_clock=None,
+        web_search_service=None,
     ):
         self.settings = settings or load_settings()
         self.settings.ensure_home()
@@ -51,12 +54,44 @@ class Agent:
 
             memory = Memory(self.conn, self.settings, self.adapter)
         self.memory = memory
+        if web_search_service is not None:
+            self._web_search_service = web_search_service
+        elif getattr(self.settings, "web_search_enabled", True):
+            from byo.websearch.client import HttpJsonClient
+            from byo.websearch.providers import DeepSeekProvider, TavilyProvider
+            from byo.websearch.service import WebSearchService
+
+            transport = web_search_client or HttpJsonClient(
+                timeout=self.settings.web_search_timeout_seconds
+            )
+            tavily = TavilyProvider(
+                api_key=self.settings.web_search_tavily_api_key,
+                client=transport,
+            )
+            deepseek = None
+            if (
+                self.settings.web_search_fallback == "deepseek"
+                and self.settings.web_search_deepseek_api_key
+            ):
+                deepseek = DeepSeekProvider(
+                    api_key=self.settings.web_search_deepseek_api_key,
+                    client=transport,
+                )
+            self._web_search_service = WebSearchService(
+                settings=self.settings,
+                tavily=tavily,
+                deepseek=deepseek,
+                clock=web_search_clock,
+            )
+        else:
+            self._web_search_service = None
         self.tools = build_registry(
             self.conn,
             self.settings,
             memory=memory,
             weather_client=weather_client,
             weather_clock=weather_clock,
+            web_search_service=self._web_search_service,
         )
         self.session = Session(self.settings, memory=memory)
         self.trajectory = Trajectory(self.settings)
@@ -77,6 +112,8 @@ class Agent:
             return LoopResult(reply="", messages=[])
         session = self.session
         started = time.perf_counter()
+        if self._web_search_service is not None:
+            self._web_search_service.begin_turn()
         self.trajectory.start(
             message,
             source=source,

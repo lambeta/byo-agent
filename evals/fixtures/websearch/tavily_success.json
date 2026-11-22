@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "title": "Tokio vs async-std",
+      "url": "https://example.com/tokio",
+      "content": "A comparison of runtimes.",
+      "published_date": "2026-10-14",
+      "score": 0.95,
+      "favicon": "https://example.com/favicon.ico"
+    },
+    {
+      "title": "Async Rust",
+      "url": "https://example.com/async",
+      "content": "Async patterns in Rust.",
+      "published_date": null
+    }
+  ]
+}

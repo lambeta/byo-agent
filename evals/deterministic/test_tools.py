@@ -42,6 +42,7 @@ def test_raising_tool_is_text():
 def test_registry_exposes_model_schemas(settings, conn):
     registry = build_registry(conn, settings)
     names = set(registry.names())
+    # No web_search_service passed: web_search not registered
     assert names == {
         "create_event",
         "list_events",
@@ -51,6 +52,18 @@ def test_registry_exposes_model_schemas(settings, conn):
     }
     for schema in registry.schemas():
         assert schema["input_schema"]["type"] == "object"
+
+
+def test_registry_with_web_search_service(settings, conn):
+    from byo.websearch.providers import TavilyProvider
+    from byo.websearch.service import WebSearchService
+
+    tavily = TavilyProvider(api_key="tvly-test-123")
+    service = WebSearchService(settings=settings, tavily=tavily, deepseek=None)
+    registry = build_registry(conn, settings, web_search_service=service)
+    names = set(registry.names())
+    assert "web_search" in names
+    assert len(names) == 6
 
 
 def test_create_and_list_events(settings, conn):
