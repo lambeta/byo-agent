@@ -1,0 +1,39 @@
+{
+  "responses": [
+    {
+      "text": "{\"needs_memory\": false, \"reason\": \"weather question; no long-term memory needed\"}",
+      "stop_reason": "end_turn",
+      "usage": {
+        "in": 12,
+        "out": 8
+      },
+      "delay_ms": 500
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "call_1",
+          "name": "query_weather",
+          "args": {
+            "place": "成都"
+          }
+        }
+      ],
+      "stop_reason": "tool_use",
+      "usage": {
+        "in": 20,
+        "out": 8
+      },
+      "delay_ms": 900
+    },
+    {
+      "text": "成都今天 9.9–13.8°C，阴有小雨，建议穿薄羽绒或风衣加毛衣，出门带伞。",
+      "stop_reason": "end_turn",
+      "usage": {
+        "in": 30,
+        "out": 12
+      },
+      "delay_ms": 700
+    }
+  ]
+}
