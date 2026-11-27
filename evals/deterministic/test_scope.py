@@ -51,4 +51,11 @@ def test_tool_set_is_closed(settings, conn):
         "query_weather",
         "manage_memory",
         "update_persona",
+        "read",
+        "ls",
+        "grep",
+        "find",
+        "write",
+        "edit",
+        "bash",
     }

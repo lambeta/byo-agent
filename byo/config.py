@@ -104,6 +104,13 @@ class Settings:
     web_search_fallback: str = "deepseek"
     web_search_tavily_api_key: str = ""
     web_search_deepseek_api_key: str = ""
+    read_enabled: bool = True
+    bash_enabled: bool = True
+    edit_enabled: bool = True
+    write_enabled: bool = True
+    ls_enabled: bool = True
+    grep_enabled: bool = True
+    find_enabled: bool = True
 
     @property
     def dotenv_path(self) -> Path:
@@ -219,6 +226,13 @@ def load_settings(
         web_search_fallback=fallback,
         web_search_tavily_api_key=(merged.get("BYO_WEB_SEARCH_TAVILY_API_KEY") or "").strip(),
         web_search_deepseek_api_key=(merged.get("BYO_WEB_SEARCH_DEEPSEEK_API_KEY") or "").strip(),
+        read_enabled=_bool(merged, "BYO_READ_ENABLED", True),
+        bash_enabled=_bool(merged, "BYO_BASH_ENABLED", True),
+        edit_enabled=_bool(merged, "BYO_EDIT_ENABLED", True),
+        write_enabled=_bool(merged, "BYO_WRITE_ENABLED", True),
+        ls_enabled=_bool(merged, "BYO_LS_ENABLED", True),
+        grep_enabled=_bool(merged, "BYO_GREP_ENABLED", True),
+        find_enabled=_bool(merged, "BYO_FIND_ENABLED", True),
     )
 
 

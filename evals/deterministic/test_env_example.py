@@ -31,6 +31,13 @@ EXPECTED = {
     "BYO_WEB_SEARCH_FALLBACK",
     "BYO_WEB_SEARCH_TAVILY_API_KEY",
     "BYO_WEB_SEARCH_DEEPSEEK_API_KEY",
+    "BYO_READ_ENABLED",
+    "BYO_BASH_ENABLED",
+    "BYO_EDIT_ENABLED",
+    "BYO_WRITE_ENABLED",
+    "BYO_LS_ENABLED",
+    "BYO_GREP_ENABLED",
+    "BYO_FIND_ENABLED",
 }
 
 
@@ -64,6 +71,9 @@ def test_documented_numeric_defaults_match_the_code(settings):
     assert int(values["BYO_WEB_SEARCH_MAX_LIMIT"]) == loaded.web_search_max_limit
     assert values["BYO_WEB_SEARCH_FALLBACK"] == loaded.web_search_fallback
     assert loaded.web_search_enabled is True
+    for name in ("read", "bash", "edit", "write", "ls", "grep", "find"):
+        assert values[f"BYO_{name.upper()}_ENABLED"] == "true"
+        assert getattr(loaded, f"{name}_enabled") is True
 
 
 def test_runtime_dependency_budget():

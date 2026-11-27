@@ -9,3 +9,6 @@ build/
 .byo/
 .env
 .DS_Store
+.demo-home/
+.chrome-home/
+.chrome-profile/

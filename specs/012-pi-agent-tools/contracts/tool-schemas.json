@@ -1,0 +1,252 @@
+{
+  "title": "byo-agent pi-style tool input contracts",
+  "version": 1,
+  "conventions": {
+    "working_directory": "Canonical directory captured by Agent at startup. Relative paths resolve here; shell cd does not change it.",
+    "argument_types": "JSON Schema is the model-facing contract. Runtime validation repeats every constraint; JSON booleans are not accepted as integers.",
+    "encoding": "Text tools are UTF-8; invalid text returns Error: rather than lossy mutation. Shell output decodes with replacement.",
+    "success_and_error": "Success is ordinary text. Expected operational/policy failure is text beginning Error:. The existing ToolRegistry and agent loop complete the turn.",
+    "result_contract": "contracts/tool-results.md"
+  },
+  "tools": [
+    {
+      "name": "read",
+      "description": "Read a bounded, numbered text range. The default offset is 1 and limit is 400; a truncated result names the next offset.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1,
+            "description": "First 1-based line to read."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "default": 400,
+            "description": "Maximum lines to read, also subject to the 64 KiB output body budget."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
+    },
+    {
+      "name": "ls",
+      "description": "List one directory with files before directories, bytewise names, a trailing / on directories, dotfiles included, and an explicit truncation notice.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory.",
+            "default": "."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 500,
+            "description": "Maximum directory entries."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "grep",
+      "description": "Search UTF-8 text files under a file or directory root with bounded matches and optional context; results are deterministic and truncation is explicit.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Python regular expression, or literal text when literal is true."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory.",
+            "default": "."
+          },
+          "glob": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Optional fnmatch filter against each relative path."
+          },
+          "ignoreCase": {
+            "type": "boolean",
+            "default": false
+          },
+          "literal": {
+            "type": "boolean",
+            "default": false,
+            "description": "Escape pattern before compiling it."
+          },
+          "context": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "default": 0,
+            "description": "Matching lines of context on each side."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "default": 100,
+            "description": "Maximum primary matches, not counting context."
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      }
+    },
+    {
+      "name": "find",
+      "description": "Find files and directories whose relative path matches a glob; return at most the requested limit with an explicit truncation notice.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Fnmatch glob matched against relative paths and basenames for slashless patterns; ** may span directories."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory.",
+            "default": "."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 1000
+          }
+        },
+        "required": [
+          "pattern"
+        ]
+      }
+    },
+    {
+      "name": "write",
+      "description": "Create or atomically replace a whole UTF-8 text file inside the session workspace, creating in-workspace parent directories as needed.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory."
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 4194304,
+            "description": "Whole-file UTF-8 content; encoded content may not exceed 4 MiB."
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "edit",
+      "description": "Apply one atomic batch of exact, unique, non-overlapping text replacements inside the session workspace. Any failed operation leaves the file unchanged.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "Absolute path, or a path relative to the session working directory."
+          },
+          "edits": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "oldText": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4194304
+                },
+                "newText": {
+                  "type": "string",
+                  "maxLength": 4194304
+                }
+              },
+              "required": [
+                "oldText",
+                "newText"
+              ]
+            },
+            "description": "At most 4 MiB of combined original/replacement input and 4 MiB of resulting UTF-8 content."
+          }
+        },
+        "required": [
+          "path",
+          "edits"
+        ]
+      }
+    },
+    {
+      "name": "bash",
+      "description": "Execute one shell command in the session workspace with combined bounded output, a mandatory finite timeout, destructive-command refusals, and OS-enforced workspace write confinement. It fails closed if no sandbox backend can be applied.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16000
+          },
+          "timeout": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "default": 30,
+            "description": "Whole-command timeout in seconds; the process group is killed and reaped on expiry."
+          }
+        },
+        "required": [
+          "command"
+        ]
+      }
+    }
+  ]
+}

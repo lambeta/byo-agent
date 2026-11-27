@@ -38,10 +38,19 @@ context, the loop and tools, the reply, the memory stores, the trajectory and sp
 part when its step actually starts and keeps it lit for as long as the step runs — a two-second
 model call is a two-second light, not a pulse — and every round and tool call stays countable. From
 the browser or the terminal, the map is a projection of the recorded turn, never a re-enactment. Click a node to open its view —
-the Tools node opens the Tools view (the eight tools the model can call, plus what recent calls produced), the
+the Tools node opens the Tools view (the fifteen tools the model can call, plus what recent calls produced), the
 memory nodes open the Memory view (the gate's calls, facts, episodes, consolidation); click a loop or reply
 (or a turn in the list) to read one turn's summary, one-axis timeline, hotspots and raw record. Evals and release stay command-line tools and are deliberately not on the
 map.
+
+<p align="center">
+  <img src="docs/media/overview.gif" alt="The dashboard Overview during one turn: the memory gate decides, a query_weather tool call for 成都 runs, a Chinese reply streams, and the timeline and spend register the turn" width="1200">
+</p>
+
+*One turn in the light dashboard, recorded with no key and no network: the gate skips memory,
+`query_weather` reads a fixed Chengdu snapshot, the Chinese reply streams, and the timeline and
+spend update. [`docs/overview-demo.md`](docs/overview-demo.md) is the recording and regeneration
+procedure.*
 
 The chat dock beside the map separates what a live turn is doing: a **thinking** lane for the
 model's own commentary while it works, a **tool call** lane per tool, and a streaming **output**
@@ -60,6 +69,65 @@ month, no card) and returns titled, URL-cited snippets with a retrieval time. Re
 untrusted excerpts: the reply cites every URL it relies on and says when they did not answer.
 When the Tavily free quota is exhausted (HTTP 432), the tool falls back once to the DeepSeek
 Search API — paid, opt-in via `BYO_WEB_SEARCH_DEEPSEEK_API_KEY`, off by default.
+
+## Local file and shell tools
+
+Seven more tools give the model the same primitive vocabulary the reference agent has: `read`,
+`ls`, `grep`, `find`, `write`, `edit` and `bash`. Each is an ordinary registry tool — the loop, the
+JSONL `tool` event and the dashboard Tools view are unchanged — so every call is one recorded
+step with its arguments, output and `ok` flag.
+
+`read` returns a header plus line-numbered text; `ls` lists one entry per line (files before
+directories, directories ending in `/`); `grep` prints `path:line:text` matches with optional
+coalesced context; `find` prints matching relative paths. `write` replaces a whole file, `edit`
+applies exact, grouped `oldText`/`newText` replacements, and `bash` runs one non-interactive
+command. Tool output, including everything `bash` prints, is untrusted data: the guidance treats
+it as evidence, not instruction.
+
+**Paths.** One canonical workspace is captured when the agent starts (the working directory, or
+`--workspace`). Relative paths resolve against it, and a `cd` inside a bash call never changes a
+later call's base. Reads may inspect files elsewhere when the person asks for an absolute path;
+`write`, `edit` and any mutation a bash command performs may not leave the workspace. Canonical
+targets *and* their parents are re-checked immediately before a commit, so a symlinked parent or
+target is refused rather than followed.
+
+**Limits.** Every cut is stated, never silent:
+
+- `read`: 400 lines by default, 2,000 maximum, 64 KiB body, 2,000 characters per line; the
+  notice names the next offset.
+- `ls`: 500 entries by default, 1,000 maximum, 64 KiB body.
+- `grep`: 100 matches by default, 500 maximum, 0–5 context lines, 64 KiB body, 16 MiB of scanned
+  candidate content; files over 1 MiB or not valid UTF-8 are skipped with a count.
+- `find`: 1,000 results, 50,000 visited entries.
+- `write`/`edit`: 4 MiB of input and result; an edit batch is 1–50 replacements.
+- `bash`: 30-second default timeout (1–120 s), and only the last 64 KiB of combined output is
+  kept, with the full byte count reported.
+
+**Flags.** Each tool is independent and on by default: `BYO_READ_ENABLED`, `BYO_LS_ENABLED`,
+`BYO_GREP_ENABLED`, `BYO_FIND_ENABLED`, `BYO_WRITE_ENABLED`, `BYO_EDIT_ENABLED`,
+`BYO_BASH_ENABLED`. A disabled tool is simply absent from the schema list; calling it directly
+returns the ordinary unknown-tool error. There is no aggregate switch.
+
+**Atomic edits.** A write stages a temporary file in the target's own directory, flushes it,
+preserves the previous mode, re-checks the canonical path, then renames it into place. An edit
+locates every `oldText` in the original text, requires exactly one occurrence each, rejects
+overlapping ranges, applies the replacements from the end of the file backwards, and commits the
+same way. Any rejected batch leaves the original byte-identical and no temporary file behind.
+
+**Shell safety.** `bash` refuses eight named destructive families before starting a process —
+`root-filesystem-recursive-delete`, `home-filesystem-recursive-delete`, `filesystem-format`,
+`raw-device-overwrite`, `partition-table-operation`, `system-power-control`, `fork-bomb` and
+`recursive-permission-or-owner-reset` — and the refusal is a completed tool call whose output
+names the rule. Legitimate in-workspace deletions such as `rm -rf ./build` are allowed. On macOS
+commands run through Seatbelt (`sandbox-exec`) and on Linux through bubblewrap, both denying
+writes outside the workspace while keeping normal same-user reads; if the backend is missing or
+blocked the tool fails closed with an unavailable error and never falls back to an unsandboxed
+shell. A missing `bash` backend does not affect the six file tools.
+
+This is deliberately not a full agent terminal: no background, streaming or persistent shells, no
+patch application, no network sandboxing, no privilege escalation and no container daemon.
+See [the quickstart](specs/012-pi-agent-tools/quickstart.md) for the walkthrough and the
+per-scenario eval.
 
 ## What lives where
 

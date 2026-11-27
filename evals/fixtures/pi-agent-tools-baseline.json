@@ -1,0 +1,230 @@
+{
+  "feature": "012-pi-agent-tools",
+  "phase": "pre-feature",
+  "measured_at": "2026-11-27T11:17:02Z",
+  "measurement_command": ".venv/bin/python -m pytest -q evals/deterministic --tb=no -ra",
+  "probe": "ToolRegistry.execute for read/bash/edit/write/ls/grep/find against the pre-feature default registry (via build_registry)",
+  "score": {
+    "passed": 0,
+    "total": 20
+  },
+  "scenarios": [
+    {
+      "id": "T01",
+      "passed": false,
+      "tools": [
+        "read"
+      ],
+      "observed": "Error: unknown tool 'read'"
+    },
+    {
+      "id": "T02",
+      "passed": false,
+      "tools": [
+        "read"
+      ],
+      "observed": "Error: unknown tool 'read'"
+    },
+    {
+      "id": "T03",
+      "passed": false,
+      "tools": [
+        "ls"
+      ],
+      "observed": "Error: unknown tool 'ls'"
+    },
+    {
+      "id": "T04",
+      "passed": false,
+      "tools": [
+        "grep"
+      ],
+      "observed": "Error: unknown tool 'grep'"
+    },
+    {
+      "id": "T05",
+      "passed": false,
+      "tools": [
+        "grep"
+      ],
+      "observed": "Error: unknown tool 'grep'"
+    },
+    {
+      "id": "T06",
+      "passed": false,
+      "tools": [
+        "find"
+      ],
+      "observed": "Error: unknown tool 'find'"
+    },
+    {
+      "id": "T07",
+      "passed": false,
+      "tools": [
+        "read"
+      ],
+      "observed": "Error: unknown tool 'read'"
+    },
+    {
+      "id": "T08",
+      "passed": false,
+      "tools": [
+        "write",
+        "read"
+      ],
+      "observed": "Error: unknown tool 'write'"
+    },
+    {
+      "id": "T09",
+      "passed": false,
+      "tools": [
+        "write"
+      ],
+      "observed": "Error: unknown tool 'write'"
+    },
+    {
+      "id": "T10",
+      "passed": false,
+      "tools": [
+        "edit"
+      ],
+      "observed": "Error: unknown tool 'edit'"
+    },
+    {
+      "id": "T11",
+      "passed": false,
+      "tools": [
+        "edit"
+      ],
+      "observed": "Error: unknown tool 'edit'"
+    },
+    {
+      "id": "T12",
+      "passed": false,
+      "tools": [
+        "read",
+        "bash",
+        "edit",
+        "write",
+        "ls",
+        "grep",
+        "find"
+      ],
+      "observed": "Error: unknown tool 'read'"
+    },
+    {
+      "id": "T13",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T14",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T15",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T16",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T17",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T18",
+      "passed": false,
+      "tools": [
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'bash'"
+    },
+    {
+      "id": "T19",
+      "passed": false,
+      "tools": [
+        "read",
+        "ls",
+        "grep",
+        "find",
+        "write",
+        "edit",
+        "bash"
+      ],
+      "observed": "Error: unknown tool 'read'"
+    },
+    {
+      "id": "T20",
+      "passed": false,
+      "tools": [
+        "write",
+        "bash",
+        "edit",
+        "read"
+      ],
+      "observed": "Error: unknown tool 'write'"
+    }
+  ],
+  "capability_errors": {
+    "read": "Error: unknown tool 'read'",
+    "bash": "Error: unknown tool 'bash'",
+    "edit": "Error: unknown tool 'edit'",
+    "write": "Error: unknown tool 'write'",
+    "ls": "Error: unknown tool 'ls'",
+    "grep": "Error: unknown tool 'grep'",
+    "find": "Error: unknown tool 'find'"
+  },
+  "pre_feature_failures": {
+    "command": ".venv/bin/python -m pytest -q evals/deterministic --tb=no -ra",
+    "failed": 23,
+    "passed": 617,
+    "total": 640,
+    "note": "23 pre-existing failures unrelated to this feature (test_live_api.py 6, test_map.py 2, test_map_api.py 6, test_map_scale.py 1, test_turn_detail.py 8); do not repair",
+    "failing_node_ids": [
+      "evals/deterministic/test_live_api.py::test_a_busy_week_stays_within_the_poll_budget",
+      "evals/deterministic/test_live_api.py::test_a_completed_turn_is_delivered_but_not_active",
+      "evals/deterministic/test_live_api.py::test_a_record_from_before_pids_existed_is_interrupted",
+      "evals/deterministic/test_live_api.py::test_a_running_turn_reports_its_cues",
+      "evals/deterministic/test_live_api.py::test_an_interrupted_turn_is_not_running",
+      "evals/deterministic/test_live_api.py::test_an_unknown_record_is_named_not_lit",
+      "evals/deterministic/test_map.py::test_an_unfinished_turn_is_active_with_its_events",
+      "evals/deterministic/test_map.py::test_summaries_reflect_the_local_stores",
+      "evals/deterministic/test_map_api.py::test_an_unfinished_turn_with_a_dead_writer_is_not_active",
+      "evals/deterministic/test_map_api.py::test_feed_reports_skipped_lines_and_does_not_need_the_lock",
+      "evals/deterministic/test_map_api.py::test_fifty_turns_agree_across_card_map_and_detail",
+      "evals/deterministic/test_map_api.py::test_map_active_and_cursor",
+      "evals/deterministic/test_map_api.py::test_turn_detail_route",
+      "evals/deterministic/test_map_scale.py::test_two_hundred_turns_build_within_budget",
+      "evals/deterministic/test_turn_detail.py::test_a_turn_without_a_receipt_says_cost_not_recorded",
+      "evals/deterministic/test_turn_detail.py::test_a_turn_without_timestamps_is_not_timed",
+      "evals/deterministic/test_turn_detail.py::test_an_unknown_gate_decision_reads_as_memory_decision",
+      "evals/deterministic/test_turn_detail.py::test_an_unparseable_cost_says_cost_not_recorded",
+      "evals/deterministic/test_turn_detail.py::test_failed_turn_summary",
+      "evals/deterministic/test_turn_detail.py::test_raw_keeps_unknown_and_text_records",
+      "evals/deterministic/test_turn_detail.py::test_summary_and_hotspots",
+      "evals/deterministic/test_turn_detail.py::test_unfinished_turn_has_no_invented_reply_or_cost",
+      "evals/deterministic/test_turn_detail.py::test_zero_or_missing_duration_is_marked_not_timed"
+    ]
+  }
+}

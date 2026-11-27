@@ -25,6 +25,7 @@ from byo.ops.receipt import build as build_receipt
 from byo.ops.trajectory import Trajectory
 from byo.runtime.session import Session
 from byo.tools import build_registry
+from byo.tools.workspace import resolve_workspace
 
 RECORDED = ("llm", "tool", "gate", "consolidation", "error", "llm_start", "tool_start", "retry")
 
@@ -44,6 +45,7 @@ class Agent:
         web_search_client=None,
         web_search_clock=None,
         web_search_service=None,
+        workspace=None,
     ):
         self.settings = settings or load_settings()
         self.settings.ensure_home()
@@ -85,6 +87,7 @@ class Agent:
             )
         else:
             self._web_search_service = None
+        self.workspace_root = resolve_workspace(workspace)
         self.tools = build_registry(
             self.conn,
             self.settings,
@@ -92,6 +95,7 @@ class Agent:
             weather_client=weather_client,
             weather_clock=weather_clock,
             web_search_service=self._web_search_service,
+            workspace=self.workspace_root.canonical,
         )
         self.session = Session(self.settings, memory=memory)
         self.trajectory = Trajectory(self.settings)

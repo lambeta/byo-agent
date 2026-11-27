@@ -1,0 +1,791 @@
+{
+  "feature": "012-pi-agent-tools",
+  "generated_at": "2026-11-27T12:12:26.935046+00:00",
+  "host": {
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "baseline": {
+    "path": "evals/fixtures/pi-agent-tools-baseline.json",
+    "measured_at": "2026-11-27T11:17:02Z",
+    "score": {
+      "passed": 0,
+      "total": 20
+    }
+  },
+  "post": {
+    "score": {
+      "passed": 18,
+      "total": 20,
+      "failed": 0,
+      "skipped": 2,
+      "states": {
+        "passed": 18,
+        "failed": 0,
+        "skipped": 2
+      }
+    },
+    "scenarios": [
+      {
+        "id": "T01",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t01_one_turn_file_question_with_write_edit_and_bash_disabled"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T02",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_rejects_extra_keys_and_boolean_integers",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_returns_a_source_header_and_numbered_original_lines",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_defaults_to_400_lines_and_names_the_next_offset",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_limit_is_capped_at_2000_lines",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_body_is_capped_at_64_kib_with_an_explicit_notice",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_cuts_a_single_line_at_2000_characters_explicitly",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_offset_past_eof_is_an_explicit_end_of_file_result",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_missing_path_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_a_directory_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_invalid_utf8_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_allows_an_absolute_path_outside_the_workspace"
+        ],
+        "observed": "............                                                             [100%]"
+      },
+      {
+        "id": "T03",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_defaults_to_the_workspace_and_rejects_boolean_limits",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_sorts_files_then_directories_by_utf8_name_bytes",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_marks_directories_and_never_recurses_into_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_limit_omits_entries_with_an_exact_remaining_count",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_default_limit_is_500_entries",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_output_is_capped_at_64_kib_with_a_remaining_count_notice"
+        ],
+        "observed": ".......                                                                  [100%]"
+      },
+      {
+        "id": "T04",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_rejects_extra_keys_and_boolean_integers",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_reports_path_line_text_in_deterministic_order",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_treats_pattern_as_a_regex_unless_literal",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_ignore_case_is_opt_in",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_without_a_slash_matches_basenames",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_with_double_star_spans_directories",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_context_lines_are_coalesced_and_bounded",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_no_match_is_an_explicit_success_not_an_error",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_invalid_regex_returns_the_parser_message",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_default_limit_is_100_matches_with_a_narrowing_notice",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_limit_maxes_at_500_with_an_explicit_cutoff"
+        ],
+        "observed": "............                                                             [100%]"
+      },
+      {
+        "id": "T05",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_rejects_extra_keys_boolean_integers_and_a_missing_pattern",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_lists_sorted_relative_paths_with_a_directory_suffix",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_slashless_patterns_match_basenames_and_double_star_spans_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_never_includes_file_contents",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_no_match_is_an_explicit_success",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_limit_truncates_with_a_count_and_narrowing_hint"
+        ],
+        "observed": ".......                                                                  [100%]"
+      },
+      {
+        "id": "T06",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_excluded_dirs_dotfiles_and_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_skips_excluded_dirs_and_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_files_over_1_mib_and_summarizes",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_non_utf8_files_and_summarizes",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_stops_at_16_mib_of_candidate_content_with_a_notice",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_output_body_is_capped_at_64_kib_with_a_narrowing_hint",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_stops_at_50000_visited_entries_with_a_notice"
+        ],
+        "observed": ".......                                                                  [100%]"
+      },
+      {
+        "id": "T07",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t07_read_errors_feed_back_and_the_turn_completes"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T08",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t08_write_then_read_back_without_shell_capability"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T09",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_extra_missing_and_oversized_arguments",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_creates_nested_file_and_reports_status_and_byte_count",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_replaces_a_whole_file_and_preserves_its_mode",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_accepts_empty_content",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_content_over_4_mib_before_mutating",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_commit_failure_leaves_original_bytes_and_no_temporary_file"
+        ],
+        "observed": ".......                                                                  [100%]"
+      },
+      {
+        "id": "T10",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_malformed_batches_without_touching_the_file",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_replaces_a_unique_occurrence_once",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_applies_grouped_edits_once_each",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_deletes_when_new_text_is_empty",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_duplicate_no_match_overlap_and_repeated_old_text",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_a_result_over_4_mib_before_mutating",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_commit_failure_leaves_the_original_and_no_temporary_file",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_preserves_mode_and_rejects_invalid_utf8"
+        ],
+        "observed": ".........                                                                [100%]"
+      },
+      {
+        "id": "T11",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_paths_outside_the_workspace",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_symlinked_parents_and_targets"
+        ],
+        "observed": "..                                                                       [100%]"
+      },
+      {
+        "id": "T12",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_all_local_tools_are_on_by_default",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_BASH_ENABLED-bash]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_EDIT_ENABLED-edit]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_FIND_ENABLED-find]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_GREP_ENABLED-grep]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_LS_ENABLED-ls]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_READ_ENABLED-read]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_WRITE_ENABLED-write]"
+        ],
+        "observed": "........                                                                 [100%]"
+      },
+      {
+        "id": "T13",
+        "baseline_passed": false,
+        "post_state": "skipped",
+        "moved": false,
+        "reason": "evals/deterministic/test_pi_agent_tools_integration.py:432: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t13_real_shell_runs_a_command_inside_the_workspace"
+        ],
+        "observed": "s                                                                        [100%]\n=========================== short test summary info ============================\nSKIPPED [1] evals/deterministic/test_pi_agent_tools_integration.py:432: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted"
+      },
+      {
+        "id": "T14",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t14_non_zero_exit_feeds_back_honestly"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T15",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t15_timeout_feeds_back_and_the_turn_completes"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T16",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t16_over_64_kib_output_is_tailed_and_counted"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T17",
+        "baseline_passed": false,
+        "post_state": "skipped",
+        "moved": false,
+        "reason": "evals/deterministic/test_pi_agent_tools_integration.py:448: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t17_real_shell_cannot_write_outside_the_workspace"
+        ],
+        "observed": "s                                                                        [100%]\n=========================== short test summary info ============================\nSKIPPED [1] evals/deterministic/test_pi_agent_tools_integration.py:448: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted"
+      },
+      {
+        "id": "T18",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t18_refusal_never_reaches_the_runner_while_safe_deletion_runs"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T19",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t19_mixed_calls_record_exactly_one_event_each"
+        ],
+        "observed": ".                                                                        [100%]"
+      },
+      {
+        "id": "T20",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t20_repair_loop_uses_untrusted_output_as_data"
+        ],
+        "observed": ".                                                                        [100%]"
+      }
+    ]
+  },
+  "comparison": {
+    "score": {
+      "passed_before": 0,
+      "passed_after": 18,
+      "total": 20,
+      "failed_after": 0,
+      "skipped_after": 2
+    },
+    "moved_cases": [
+      "T01",
+      "T02",
+      "T03",
+      "T04",
+      "T05",
+      "T06",
+      "T07",
+      "T08",
+      "T09",
+      "T10",
+      "T11",
+      "T12",
+      "T14",
+      "T15",
+      "T16",
+      "T18",
+      "T19",
+      "T20"
+    ],
+    "regressions": [],
+    "scenarios": [
+      {
+        "id": "T01",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t01_one_turn_file_question_with_write_edit_and_bash_disabled"
+        ]
+      },
+      {
+        "id": "T02",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_rejects_extra_keys_and_boolean_integers",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_returns_a_source_header_and_numbered_original_lines",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_defaults_to_400_lines_and_names_the_next_offset",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_limit_is_capped_at_2000_lines",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_body_is_capped_at_64_kib_with_an_explicit_notice",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_cuts_a_single_line_at_2000_characters_explicitly",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_offset_past_eof_is_an_explicit_end_of_file_result",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_missing_path_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_a_directory_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_invalid_utf8_is_an_error_naming_the_path",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_allows_an_absolute_path_outside_the_workspace"
+        ]
+      },
+      {
+        "id": "T03",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_defaults_to_the_workspace_and_rejects_boolean_limits",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_sorts_files_then_directories_by_utf8_name_bytes",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_marks_directories_and_never_recurses_into_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_limit_omits_entries_with_an_exact_remaining_count",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_default_limit_is_500_entries",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_output_is_capped_at_64_kib_with_a_remaining_count_notice"
+        ]
+      },
+      {
+        "id": "T04",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_rejects_extra_keys_and_boolean_integers",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_reports_path_line_text_in_deterministic_order",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_treats_pattern_as_a_regex_unless_literal",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_ignore_case_is_opt_in",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_without_a_slash_matches_basenames",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_with_double_star_spans_directories",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_context_lines_are_coalesced_and_bounded",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_no_match_is_an_explicit_success_not_an_error",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_invalid_regex_returns_the_parser_message",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_default_limit_is_100_matches_with_a_narrowing_notice",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_limit_maxes_at_500_with_an_explicit_cutoff"
+        ]
+      },
+      {
+        "id": "T05",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_rejects_extra_keys_boolean_integers_and_a_missing_pattern",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_lists_sorted_relative_paths_with_a_directory_suffix",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_slashless_patterns_match_basenames_and_double_star_spans_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_never_includes_file_contents",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_no_match_is_an_explicit_success",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_limit_truncates_with_a_count_and_narrowing_hint"
+        ]
+      },
+      {
+        "id": "T06",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_excluded_dirs_dotfiles_and_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_skips_excluded_dirs_and_symlinked_dirs",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_files_over_1_mib_and_summarizes",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_non_utf8_files_and_summarizes",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_stops_at_16_mib_of_candidate_content_with_a_notice",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_output_body_is_capped_at_64_kib_with_a_narrowing_hint",
+          "evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_stops_at_50000_visited_entries_with_a_notice"
+        ]
+      },
+      {
+        "id": "T07",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t07_read_errors_feed_back_and_the_turn_completes"
+        ]
+      },
+      {
+        "id": "T08",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t08_write_then_read_back_without_shell_capability"
+        ]
+      },
+      {
+        "id": "T09",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_extra_missing_and_oversized_arguments",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_creates_nested_file_and_reports_status_and_byte_count",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_replaces_a_whole_file_and_preserves_its_mode",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_accepts_empty_content",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_content_over_4_mib_before_mutating",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_commit_failure_leaves_original_bytes_and_no_temporary_file"
+        ]
+      },
+      {
+        "id": "T10",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_schema_matches_the_contract",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_malformed_batches_without_touching_the_file",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_replaces_a_unique_occurrence_once",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_applies_grouped_edits_once_each",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_deletes_when_new_text_is_empty",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_duplicate_no_match_overlap_and_repeated_old_text",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_a_result_over_4_mib_before_mutating",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_commit_failure_leaves_the_original_and_no_temporary_file",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_preserves_mode_and_rejects_invalid_utf8"
+        ]
+      },
+      {
+        "id": "T11",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_paths_outside_the_workspace",
+          "evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_symlinked_parents_and_targets"
+        ]
+      },
+      {
+        "id": "T12",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_all_local_tools_are_on_by_default",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_BASH_ENABLED-bash]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_EDIT_ENABLED-edit]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_FIND_ENABLED-find]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_GREP_ENABLED-grep]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_LS_ENABLED-ls]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_READ_ENABLED-read]",
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_WRITE_ENABLED-write]"
+        ]
+      },
+      {
+        "id": "T13",
+        "baseline_passed": false,
+        "post_state": "skipped",
+        "moved": false,
+        "reason": "evals/deterministic/test_pi_agent_tools_integration.py:432: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t13_real_shell_runs_a_command_inside_the_workspace"
+        ]
+      },
+      {
+        "id": "T14",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t14_non_zero_exit_feeds_back_honestly"
+        ]
+      },
+      {
+        "id": "T15",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t15_timeout_feeds_back_and_the_turn_completes"
+        ]
+      },
+      {
+        "id": "T16",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t16_over_64_kib_output_is_tailed_and_counted"
+        ]
+      },
+      {
+        "id": "T17",
+        "baseline_passed": false,
+        "post_state": "skipped",
+        "moved": false,
+        "reason": "evals/deterministic/test_pi_agent_tools_integration.py:448: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t17_real_shell_cannot_write_outside_the_workspace"
+        ]
+      },
+      {
+        "id": "T18",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t18_refusal_never_reaches_the_runner_while_safe_deletion_runs"
+        ]
+      },
+      {
+        "id": "T19",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t19_mixed_calls_record_exactly_one_event_each"
+        ]
+      },
+      {
+        "id": "T20",
+        "baseline_passed": false,
+        "post_state": "passed",
+        "moved": true,
+        "reason": "",
+        "node_ids": [
+          "evals/deterministic/test_pi_agent_tools_integration.py::test_t20_repair_loop_uses_untrusted_output_as_data"
+        ]
+      }
+    ]
+  },
+  "moved_cases": [
+    "T01",
+    "T02",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T14",
+    "T15",
+    "T16",
+    "T18",
+    "T19",
+    "T20"
+  ],
+  "regressions": [],
+  "release_acceptance": {
+    "target": "20/20",
+    "minimum": "19/20",
+    "minimum_met": false,
+    "release_accepted": false,
+    "supported_host_completion_required": true,
+    "note": "Skipped real-backend scenarios (T13/T17) never count as passes; release acceptance for shell execution needs them on a supported host."
+  },
+  "commands": [
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest --collect-only -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py evals/deterministic/test_pi_agent_tools_search.py evals/deterministic/test_pi_agent_tools_integration.py",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t01_one_turn_file_question_with_write_edit_and_bash_disabled",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_rejects_extra_keys_and_boolean_integers evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_returns_a_source_header_and_numbered_original_lines evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_defaults_to_400_lines_and_names_the_next_offset evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_limit_is_capped_at_2000_lines evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_body_is_capped_at_64_kib_with_an_explicit_notice evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_cuts_a_single_line_at_2000_characters_explicitly evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_offset_past_eof_is_an_explicit_end_of_file_result evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_missing_path_is_an_error_naming_the_path evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_a_directory_is_an_error_naming_the_path evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_of_invalid_utf8_is_an_error_naming_the_path evals/deterministic/test_pi_agent_tools_files.py::test_t02_read_allows_an_absolute_path_outside_the_workspace",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_defaults_to_the_workspace_and_rejects_boolean_limits evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_sorts_files_then_directories_by_utf8_name_bytes evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_marks_directories_and_never_recurses_into_symlinked_dirs evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_limit_omits_entries_with_an_exact_remaining_count evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_default_limit_is_500_entries evals/deterministic/test_pi_agent_tools_files.py::test_t03_ls_output_is_capped_at_64_kib_with_a_remaining_count_notice",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_rejects_extra_keys_and_boolean_integers evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_reports_path_line_text_in_deterministic_order evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_treats_pattern_as_a_regex_unless_literal evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_ignore_case_is_opt_in evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_without_a_slash_matches_basenames evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_glob_with_double_star_spans_directories evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_context_lines_are_coalesced_and_bounded evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_no_match_is_an_explicit_success_not_an_error evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_invalid_regex_returns_the_parser_message evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_default_limit_is_100_matches_with_a_narrowing_notice evals/deterministic/test_pi_agent_tools_search.py::test_t04_grep_limit_maxes_at_500_with_an_explicit_cutoff",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_rejects_extra_keys_boolean_integers_and_a_missing_pattern evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_lists_sorted_relative_paths_with_a_directory_suffix evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_slashless_patterns_match_basenames_and_double_star_spans_dirs evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_never_includes_file_contents evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_no_match_is_an_explicit_success evals/deterministic/test_pi_agent_tools_search.py::test_t05_find_limit_truncates_with_a_count_and_narrowing_hint",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_excluded_dirs_dotfiles_and_symlinked_dirs evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_skips_excluded_dirs_and_symlinked_dirs evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_files_over_1_mib_and_summarizes evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_skips_non_utf8_files_and_summarizes evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_stops_at_16_mib_of_candidate_content_with_a_notice evals/deterministic/test_pi_agent_tools_search.py::test_t06_grep_output_body_is_capped_at_64_kib_with_a_narrowing_hint evals/deterministic/test_pi_agent_tools_search.py::test_t06_find_stops_at_50000_visited_entries_with_a_notice",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t07_read_errors_feed_back_and_the_turn_completes",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t08_write_then_read_back_without_shell_capability",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_extra_missing_and_oversized_arguments evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_creates_nested_file_and_reports_status_and_byte_count evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_replaces_a_whole_file_and_preserves_its_mode evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_accepts_empty_content evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_rejects_content_over_4_mib_before_mutating evals/deterministic/test_pi_agent_tools_files.py::test_t09_write_commit_failure_leaves_original_bytes_and_no_temporary_file",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_schema_matches_the_contract evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_malformed_batches_without_touching_the_file evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_replaces_a_unique_occurrence_once evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_applies_grouped_edits_once_each evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_deletes_when_new_text_is_empty evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_duplicate_no_match_overlap_and_repeated_old_text evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_rejects_a_result_over_4_mib_before_mutating evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_commit_failure_leaves_the_original_and_no_temporary_file evals/deterministic/test_pi_agent_tools_files.py::test_t10_edit_preserves_mode_and_rejects_invalid_utf8",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_paths_outside_the_workspace evals/deterministic/test_pi_agent_tools_files.py::test_t11_write_and_edit_refuse_symlinked_parents_and_targets",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t12_all_local_tools_are_on_by_default evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_BASH_ENABLED-bash] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_EDIT_ENABLED-edit] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_FIND_ENABLED-find] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_GREP_ENABLED-grep] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_LS_ENABLED-ls] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_READ_ENABLED-read] evals/deterministic/test_pi_agent_tools_integration.py::test_t12_disabling_a_flag_removes_exactly_its_declaration[BYO_WRITE_ENABLED-write]",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t13_real_shell_runs_a_command_inside_the_workspace",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t14_non_zero_exit_feeds_back_honestly",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t15_timeout_feeds_back_and_the_turn_completes",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t16_over_64_kib_output_is_tailed_and_counted",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t17_real_shell_cannot_write_outside_the_workspace",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t18_refusal_never_reaches_the_runner_while_safe_deletion_runs",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t19_mixed_calls_record_exactly_one_event_each",
+    "/Users/qian.yan/Projects/Private/byo-agent/.venv/bin/python -m pytest -q --tb=line -rs -p no:cacheprovider evals/deterministic/test_pi_agent_tools_integration.py::test_t20_repair_loop_uses_untrusted_output_as_data"
+  ],
+  "pre_feature_failures": {
+    "command": ".venv/bin/python -m pytest -q evals/deterministic --tb=no -ra",
+    "failed": 23,
+    "passed": 617,
+    "total": 640,
+    "note": "23 pre-existing failures unrelated to this feature (test_live_api.py 6, test_map.py 2, test_map_api.py 6, test_map_scale.py 1, test_turn_detail.py 8); do not repair",
+    "failing_node_ids": [
+      "evals/deterministic/test_live_api.py::test_a_busy_week_stays_within_the_poll_budget",
+      "evals/deterministic/test_live_api.py::test_a_completed_turn_is_delivered_but_not_active",
+      "evals/deterministic/test_live_api.py::test_a_record_from_before_pids_existed_is_interrupted",
+      "evals/deterministic/test_live_api.py::test_a_running_turn_reports_its_cues",
+      "evals/deterministic/test_live_api.py::test_an_interrupted_turn_is_not_running",
+      "evals/deterministic/test_live_api.py::test_an_unknown_record_is_named_not_lit",
+      "evals/deterministic/test_map.py::test_an_unfinished_turn_is_active_with_its_events",
+      "evals/deterministic/test_map.py::test_summaries_reflect_the_local_stores",
+      "evals/deterministic/test_map_api.py::test_an_unfinished_turn_with_a_dead_writer_is_not_active",
+      "evals/deterministic/test_map_api.py::test_feed_reports_skipped_lines_and_does_not_need_the_lock",
+      "evals/deterministic/test_map_api.py::test_fifty_turns_agree_across_card_map_and_detail",
+      "evals/deterministic/test_map_api.py::test_map_active_and_cursor",
+      "evals/deterministic/test_map_api.py::test_turn_detail_route",
+      "evals/deterministic/test_map_scale.py::test_two_hundred_turns_build_within_budget",
+      "evals/deterministic/test_turn_detail.py::test_a_turn_without_a_receipt_says_cost_not_recorded",
+      "evals/deterministic/test_turn_detail.py::test_a_turn_without_timestamps_is_not_timed",
+      "evals/deterministic/test_turn_detail.py::test_an_unknown_gate_decision_reads_as_memory_decision",
+      "evals/deterministic/test_turn_detail.py::test_an_unparseable_cost_says_cost_not_recorded",
+      "evals/deterministic/test_turn_detail.py::test_failed_turn_summary",
+      "evals/deterministic/test_turn_detail.py::test_raw_keeps_unknown_and_text_records",
+      "evals/deterministic/test_turn_detail.py::test_summary_and_hotspots",
+      "evals/deterministic/test_turn_detail.py::test_unfinished_turn_has_no_invented_reply_or_cost",
+      "evals/deterministic/test_turn_detail.py::test_zero_or_missing_duration_is_marked_not_timed"
+    ]
+  },
+  "verification": {
+    "setup": {
+      "command": "UV_CACHE_DIR=.uv-cache uv sync --offline --extra dev",
+      "exit": 0,
+      "note": "The default uv cache lives outside this sandbox and is not writable, so the sync used a workspace cache; --extra dev restored pytest/ruff after a plain `uv sync` dropped the optional dev group."
+    },
+    "lint": {
+      "command": "make lint",
+      "exit": 0,
+      "result": "All checks passed!"
+    },
+    "focused_tests": {
+      "command": ".venv/bin/python -m pytest evals/deterministic/test_pi_agent_tools*.py",
+      "result": "188 passed, 2 skipped in 10.42s",
+      "skipped": [
+        "T13",
+        "T17"
+      ]
+    },
+    "eval_matrix": {
+      "command": ".venv/bin/python evals/run_pi_agent_tools_eval.py --baseline evals/fixtures/pi-agent-tools-baseline.json --output evals/reports/pi-agent-tools-post.json",
+      "result": "18/20 scored; T13/T17 skipped with the exact unavailable-backend reason"
+    },
+    "full_deterministic_gate": {
+      "command": ".venv/bin/python -m pytest evals/deterministic --tb=no -ra",
+      "result": "23 failed, 805 passed, 2 skipped in 60.56s",
+      "failures_before": 23,
+      "failures_after": 23,
+      "new_failing_node_ids": [],
+      "repaired_failing_node_ids": [],
+      "unrelated_failures_preserved": true,
+      "note": "The 23 pre-feature failures are byte-identical to T001's list; none were repaired or reclassified."
+    },
+    "quickstart_walkthroughs": {
+      "read_only_and_mutation": {
+        "checks": 20,
+        "failed": [],
+        "evidence": [
+          "PASS ls lists dotfiles, files before dirs and marks directories :: .hidden | link.txt | nested/",
+          "PASS find matches relative paths deterministically :: nested/a.txt | nested/b.txt",
+          "PASS grep prints path:line:text :: nested/a.txt:1:needle one | nested/b.txt:1:needle two",
+          "PASS read numbers original lines :: nested/a.txt: lines 1-2 of 2 |      1\tneedle one |      2\tsecond",
+          "PASS read of an absolute outside path is allowed :: /private/var/folders/3x/mjwx10950bj2gk_rgqb6q86r0000gp/T/byo-walkthrough-o16xmqeo/sentinel.txt: lines 1-1 of 1",
+          "     1\tsentinel-line",
+          "PASS write creates parents in the workspace :: new/deep/out.txt: created 6 bytes",
+          "PASS write reports path and byte count without the content :: new/deep/out.txt: created 6 bytes",
+          "PASS edit applies the unique replacement once :: new/deep/out.txt: applied 1 replacement(s), 9 bytes",
+          "PASS reread shows the edited content :: new/deep/out.txt: lines 1-1 of 1 |      1\trepaired",
+          "PASS edit outside the workspace is refused :: Error: edit /var/folders/3x/mjwx10950bj2gk_rgqb6q86r0000gp/T/byo-walkthrough-o16xmqeo/sentinel.txt: /var/folders/3x/mjwx10950bj2gk_rgqb6q86r0000gp/T/byo-walkthr",
+          "PASS write through an in-workspace symlink is refused :: Error: write link.txt: link.txt: resolved target is outside session workspace /private/var/folders/3x/mjwx10950bj2gk_rgqb6q86r0000gp/T/byo-walkthrough-o16xmqeo/",
+          "PASS the external sentinel stays byte-identical :: 'sentinel-line\\n'",
+          "PASS a duplicate oldText rejects the whole batch :: Error: edit duplicate.txt: oldText 'same' occurs 2 times; provide a unique replacement",
+          "PASS dashboard Tools view lists the same declarations :: ['bash', 'create_event', 'edit', 'find', 'grep', 'list_events', 'ls', 'manage_memory', 'query_weather', 'read', 'save_note', 'send_message', 'update_persona', 'web_search', 'write']",
+          "PASS one turn records no fabricated tool events :: []",
+          "PASS every destructive family is refused by a named rule :: ['root-filesystem-recursive-delete', 'home-filesystem-recursive-delete', 'filesystem-format', 'raw-device-overwrite', 'partition-table-operation', 'system-power-control', 'fork-bomb', 'recursive-permission-or-owner-reset']",
+          "PASS refused commands render the rule name :: Error: bash: refused by destructive-command rule 'root-filesystem-recursive-delete'",
+          "PASS no refused command starts a process :: []",
+          "PASS bash reports the unavailable backend instead of falling back :: Error: bash: shell confinement unavailable: backend 'seatbelt' unavailable: sandbox-exec: sandbox_apply: Operation not permitted",
+          "PASS disabling bash removes only bash :: ['create_event', 'edit', 'find', 'grep', 'list_events', 'ls', 'query_weather', 'read', 'save_note', 'send_message', 'write']",
+          "{",
+          "  \"checks\": 20,",
+          "  \"failed\": []"
+        ],
+        "note": "ls/find/grep/read bounded output, absolute outside read, nested write, unique edit and reread, refused outside edit and symlinked write with a byte-identical sentinel, duplicate oldText rejection, dashboard Tools view listing the same fifteen declarations."
+      },
+      "shell_safety_on_unsupported_host": {
+        "steps_executed": [
+          5,
+          6
+        ],
+        "results": [
+          "all eight destructive families refused by a named rule",
+          "no refused command started a process",
+          "bash reported shell confinement unavailable instead of falling back",
+          "disabling BYO_BASH_ENABLED removed only bash; the six file tools remained"
+        ],
+        "not_executed": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "not_executed_reason": "Seatbelt cannot apply on this host; the quickstart says to run only steps 5-6 plus the unavailable-backend assertion and never bypass the sandbox."
+      }
+    },
+    "backend_probe": {
+      "command": "/usr/bin/sandbox-exec -p '(version 1)(allow default)' /usr/bin/true",
+      "exit": 71,
+      "stderr": "sandbox-exec: sandbox_apply: Operation not permitted",
+      "conclusion": "Host-level Seatbelt unavailability, not a feature defect."
+    },
+    "release_note": "18/20 locally: the twelve file/search/write/edit scenarios plus the fake-runner shell lifecycle pass, while T13 and T17 need a host whose sandbox backend actually applies. Their skips are preserved exactly; release_accepted stays false until a supported host runs them.",
+    "unrelated_worktree_changes": [
+      "?? docs/",
+      "?? evals/demo_dashboard.py",
+      "?? evals/deterministic/test_demo_asset.py",
+      "?? specs/011-overview-demo-gif/"
+    ]
+  }
+}
