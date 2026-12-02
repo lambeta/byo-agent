@@ -1,10 +1,11 @@
 const state = { data: null, view: 'overview', live: null, map: null, mapError: false, window: '7d',
   session: 'default', viewing: null, handoffTurnId: null, chatGen: 0, tools: null, memory: null,
-  ontology: null };
+  ontology: null, connections: null };
 
 const VIEW_HEADS = {
   overview: ['Overview', 'The runtime map, live.'],
   tools: ['Tools', 'What the agent can call, and what its calls produced.'],
+  connections: ['Connections', 'Configured MCP servers and what the startup report recorded.'],
   ontology: ['Ontology', 'Each ontology question\'s reasoning pipeline, step by step.'],
   memory: ['Memory', 'Facts and episodes the agent kept.'],
   observe: ['Observability', 'Turns, timing and spend.'],
@@ -51,6 +52,21 @@ function render() {
       });
     } else {
       view.innerHTML = toolsView(state.tools);
+    }
+  }
+  else if (name === 'connections') {
+    setHead('connections');
+    if (state.connections === null) {
+      view.innerHTML = '<p class="empty">loading connections…</p>';
+      API.get('/api/mcp').then(function (payload) {
+        state.connections = payload;
+        if (viewName() === 'connections') render();
+      }).catch(function () {
+        state.connections = { configured: false, servers: [], conflicts: [] };
+        if (viewName() === 'connections') render();
+      });
+    } else {
+      view.innerHTML = connectionsView(state.connections);
     }
   }
   else if (name === 'ontology') {

@@ -33,6 +33,9 @@ class Tool:
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
+        # The names registered before MCP mirrors are merged, so diagnostics can
+        # tell built-ins apart from mirrored tools.
+        self.builtin_names: list[str] = []
 
     def register(self, tool: Tool) -> None:
         self._tools[tool.name] = tool

@@ -318,14 +318,20 @@ def _connect_reason(config: ServerConfig, exc: Exception, errlog_path: str = "")
         )
     if name in ("ConnectError", "ConnectTimeout"):
         return _bounded(f"endpoint unreachable: {redact_url(config.url)} ({text})")
+    excerpt = _stderr_excerpt(errlog_path)
+    if excerpt:
+        return _bounded(f"{name}: {text} — server stderr: {excerpt}")
+    if name == "MCPError" and config.transport == "http":
+        # The SDK folds non-200 responses into one error without the status, so
+        # the honest reason is the rejection itself, not a guessed cause.
+        return _bounded(
+            f"endpoint rejected the handshake: {text} at {redact_url(config.url)}"
+        )
     if "401" in text or "403" in text:
         return _bounded(
             f"endpoint refused the credential (HTTP auth error) at "
             f"{redact_url(config.url)}"
         )
-    excerpt = _stderr_excerpt(errlog_path)
-    if excerpt:
-        return _bounded(f"{name}: {text} — server stderr: {excerpt}")
     return _bounded(f"{name}: {text}")
 
 

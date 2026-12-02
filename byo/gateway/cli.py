@@ -99,6 +99,12 @@ def main(
             border_style="cyan",
         )
     )
+    # The MCP startup report: what the configuration connected, and why not.
+    from byo.ops.mcp_report import report_lines
+
+    for line in report_lines(agent.mcp_diagnostics):
+        style = "dim" if "— connected" in line else "yellow"
+        console.print(f"  [{style}]{escape(line)}[/{style}]")
     reader = reader or (lambda prompt: input(prompt))
     observer = step_observer(console)
     while True:

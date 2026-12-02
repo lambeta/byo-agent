@@ -171,6 +171,36 @@ class Dashboard:
             "poll_ms": 100 if active else 1000,
         }
 
+    def mcp_payload(self) -> dict:
+        """The Connections view: the startup diagnostics of every MCP server.
+
+        The payload is the same record the terminal's `byo mcp` prints — server,
+        transport, launch line, status, tools or failure reason, and the naming
+        conflicts the deterministic rules resolved — so both surfaces agree.
+        """
+        from byo.mcp.tools import startup_diagnostics
+
+        manager = getattr(self.agent, "_mcp_manager", None)
+        if manager is None:
+            return {"configured": False, "servers": [], "conflicts": []}
+        reserved = getattr(self.agent.tools, "builtin_names", [])
+        diagnostics = startup_diagnostics(manager, reserved=reserved)
+        from byo.mcp.tools import make_tools
+
+        mirrored = make_tools(self.settings, manager, reserved=reserved)
+        for entry in diagnostics:
+            # What the agent actually sees: the catalog minus the dropped names.
+            prefix = entry["server"] + "__"
+            entry["mirrored"] = [
+                tool.name for tool in mirrored if tool.name.startswith(prefix)
+            ]
+        conflicts = [
+            conflict
+            for entry in diagnostics
+            for conflict in (entry.get("conflicts") or [])
+        ]
+        return {"configured": True, "servers": diagnostics, "conflicts": conflicts}
+
     def tools_payload(self) -> dict:
         """The Tools view: the live registry's catalog plus recent call results.
 
@@ -582,6 +612,8 @@ def make_handler(dash: Dashboard):
                     )
                 if path == "/api/tools":
                     return _json(self, 200, dash.tools_payload())
+                if path == "/api/mcp":
+                    return _json(self, 200, dash.mcp_payload())
                 if path == "/api/ontology":
                     return _json(
                         self,

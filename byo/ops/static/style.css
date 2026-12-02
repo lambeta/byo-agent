@@ -337,6 +337,12 @@ h1 {
 
 /* --- Stats, tables, forms -------------------------------------------------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--byo-space-3); margin-bottom: var(--byo-space-3); }
+/* Connection cards carry unbreakable strings (launch lines, long tool names);
+   let them wrap instead of spilling out of the card. */
+.conn-card { min-width: 0; }
+.conn-card .meta, .conn-card code, .conn-card li { overflow-wrap: anywhere; word-break: break-word; }
+.conn-dropped td:nth-child(2) code, .conn-dropped td:nth-child(3) code { overflow-wrap: anywhere; word-break: break-word; }
+.conn-dropped td:first-child { white-space: nowrap; }
 .stat { font: 900 28px/1.1 var(--byo-font-display); font-variant-numeric: tabular-nums; }
 table { width: 100%; border-collapse: collapse; font-size: var(--byo-text-2); font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: var(--byo-contour-w) solid var(--byo-ink); vertical-align: top; }

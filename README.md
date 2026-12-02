@@ -113,9 +113,19 @@ Unset or empty means the MinerU default; `[]` disables MCP entirely; a broken en
 startup diagnostic in the trajectory (`mcp_server` events), never a crash, and never disturbs the
 other tools. Server subprocesses are terminated when the agent closes.
 
+Adding a second server is configuration alone — no code change. Tool names resolve by deterministic
+rules, applied in declaration order and reported at startup: a mirrored name the model cannot
+accept (only letters, digits, `-` and `_`, at most 64 characters) is dropped; a duplicate mirrored
+name is dropped and the first declaration wins; a name colliding with a built-in tool is dropped
+and the built-in always wins. Three surfaces show the same startup report: the terminal chat
+prints one line per server when the session opens, `byo mcp` reports every configured server with
+its status and exits 1 when one is unavailable (0 when all are connected, 2 when the configuration
+itself is broken), and the dashboard's **Connections** view lists the same directory.
+
 The offline suite drives the whole path — discovery, calls, timeouts, per-file failures, size
-refusals — against a fake MCP server (`evals/mcp_fakes.py`), so no test needs a network, a token
-or a MinerU account.
+refusals — against a fake MCP server (`evals/mcp_fakes.py`), and a second fake server
+(`evals/mcp_notes_fake.py`) proves the multi-server story over both stdio and streamable HTTP, so
+no test needs a network, a token or a MinerU account.
 
 ## Local file and shell tools
 

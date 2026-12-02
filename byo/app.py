@@ -106,14 +106,10 @@ class Agent:
             self._mcp_manager = McpManager(list(self.settings.mcp_servers))
         else:
             self._mcp_manager = None
-        mcp_diagnostics: list[dict] = []
         if self._mcp_manager is not None:
             # Connection happens once, at startup, within each server's budget; a
             # failed server is a recorded diagnostic, never a startup crash.
-            from byo.mcp.tools import startup_diagnostics
-
             self._mcp_manager.connect_all()
-            mcp_diagnostics = startup_diagnostics(self._mcp_manager)
         self.tools = build_registry(
             self.conn,
             self.settings,
@@ -127,7 +123,14 @@ class Agent:
         )
         self.session = Session(self.settings, memory=memory)
         self.trajectory = Trajectory(self.settings)
-        for diagnostic in mcp_diagnostics:
+        # The startup report: one record per configured server, with the naming
+        # conflicts the deterministic rules resolved against the built-ins.
+        from byo.mcp.tools import startup_diagnostics
+
+        self.mcp_diagnostics = startup_diagnostics(
+            self._mcp_manager, reserved=self.tools.builtin_names
+        )
+        for diagnostic in self.mcp_diagnostics:
             self.trajectory.record_activity("mcp_server", source="startup", **diagnostic)
         if self._ontology_service is not None:
             # The sink is bound after the trajectory exists; the service guards
