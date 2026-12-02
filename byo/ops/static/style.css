@@ -336,7 +336,18 @@ h1 {
 }
 
 /* --- Stats, tables, forms -------------------------------------------------- */
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--byo-space-3); margin-bottom: var(--byo-space-3); }
+/* align-items: start — a long card (a tool with a long description) must not
+   stretch its row neighbours into tall blank panels. */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--byo-space-3); margin-bottom: var(--byo-space-3); align-items: start; }
+/* Bento tiles (Tools): long descriptions take a double-width tile, dense flow
+   packs the gaps short cards used to leave. Below two usable columns the wide
+   tile falls back to one column so it can never force an implicit overflow
+   column. */
+.grid.bento { grid-auto-flow: dense; }
+.grid.bento .tile-wide { grid-column: span 2; }
+@media (max-width: 700px) {
+  .grid.bento .tile-wide { grid-column: auto; }
+}
 .stat { font: 900 28px/1.1 var(--byo-font-display); font-variant-numeric: tabular-nums; }
 table { width: 100%; border-collapse: collapse; font-size: var(--byo-text-2); font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: var(--byo-contour-w) solid var(--byo-ink); vertical-align: top; }
@@ -429,6 +440,16 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
 }
 
 /* --- Runtime map ----------------------------------------------------------- */
+/* The scroll wrapper exists so the "more to the right" fade can stay pinned to
+   the visible edge; an ::after inside .map-wrap itself would scroll away with
+   the content. main.js toggles .scrollable when the map overflows. */
+.map-scroll { position: relative; }
+.map-scroll.scrollable::after {
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 56px;
+  background: linear-gradient(to right, transparent, var(--byo-panel));
+  border-radius: 0 var(--byo-radius) var(--byo-radius) 0;
+  pointer-events: none;
+}
 .map-wrap {
   overflow-x: auto; border: var(--byo-contour-w) solid var(--byo-ink);
   border-radius: var(--byo-radius); background: var(--byo-panel);
@@ -585,9 +606,7 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
   padding: 6px var(--byo-space-2);
 }
 .theme-toggle::before { content: "◐ "; }
-@media (max-width: 900px) {
-  .theme-toggle { align-self: center; }
-}
+
 
 /* --- Responsive ---------------------------------------------------------------- */
 @media (max-width: 900px) {
@@ -603,7 +622,13 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
   }
   .r-top { margin-bottom: 0; }
   .r-grp { display: none; }
-  .r-bottom { margin-top: 0; margin-left: auto; flex-direction: row; align-items: center; }
+  /* The collapse chevron only means something for the desktop vertical rail;
+     below 900px it produced the broken letter-strip layout. */
+  #nav-collapse { display: none; }
+  /* display: contents drops the r-bottom box so the theme toggle wraps inline
+     with the nav items instead of owning a right-aligned row of its own. */
+  .r-bottom { display: contents; }
+  .theme-toggle { align-self: center; }
   .rail a, button { min-height: 40px; min-width: 40px; }
   .home { display: none; }
   .resizer { display: none; }
@@ -614,6 +639,8 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
   }
   body.dock-closed #dock { display: none; }
   #view { padding: var(--byo-space-3); }
+  /* Keep the fixed reopen handle off the last rows (Recent turns) it used to cover. */
+  body.dock-closed #view { padding-bottom: 84px; }
   .map-text-item { grid-template-columns: 12px 1fr; }
   .map-text-item .text-summary, .map-text-item .text-state { grid-column: 2; }
   .recent-row { grid-template-columns: 64px 58px 74px; }

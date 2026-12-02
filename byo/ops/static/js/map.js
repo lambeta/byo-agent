@@ -237,6 +237,11 @@ function mapRecent(data) {
   }).join('');
 }
 
+function mapNarrowLayout() {
+  return typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia('(max-width: 900px)').matches : false;
+}
+
 function overviewView(data) {
   const window = data.window || '7d';
   const buttons = ['today', '7d', 'all'].map(function (name) {
@@ -244,15 +249,23 @@ function overviewView(data) {
       '" data-map-window="' + name + '" onclick="mapSetWindow(\'' + name + '\')">' +
       (name === 'today' ? 'Today' : name === '7d' ? '7 days' : 'All') + '</button>';
   }).join('');
+  const graphic = '<div class="map-scroll"><div class="map-wrap">' + mapSvg(data) + '</div></div>';
+  const textList = '<ul class="map-text-list">' + mapTextList(data) + '</ul>';
+  // Narrow screens: the text list reads without horizontal panning, so it is the
+  // default; the graphic map stays one tap away inside a collapsed section.
+  const mapSection = mapNarrowLayout()
+    ? '<details class="map-text" open><summary>Text view of the map</summary>' + textList + '</details>' +
+      '<details class="map-text map-graphic"><summary>图形地图（点击展开，可横向滑动）</summary>' +
+      graphic + '</details>'
+    : graphic +
+      '<details class="map-text"><summary>Text view of the map</summary>' + textList + '</details>';
   return '<div class="map-toolbar"><div id="map-status" class="map-status" role="status" aria-live="polite">Agent idle</div>' +
     '<span id="map-note" class="map-note" role="status" aria-live="polite"></span>' +
     '<div class="map-windows">' + buttons + '</div></div>' +
     '<div id="live-indicator" class="live-indicator" hidden>' +
     '<span class="live-sticker">LIVE</span>' +
     '<button type="button" class="linkish" onclick="mapReturnToLive()">A new turn is running — return to the map</button></div>' +
-    '<div class="map-wrap">' + mapSvg(data) + '</div>' +
-    '<details class="map-text"><summary>Text view of the map</summary><ul class="map-text-list">' +
-    mapTextList(data) + '</ul></details>' +
+    mapSection +
     '<section class="recent"><div class="section-head"><h2>Recent turns</h2>' +
     '<span class="meta">' + esc(window === 'today' ? 'today' : window === 'all' ? 'all recorded' : '7 days') +
     '</span></div><div class="recent-list">' + mapRecent(data) + '</div></section>' +
