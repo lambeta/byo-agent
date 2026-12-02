@@ -104,6 +104,9 @@ class Settings:
     web_search_fallback: str = "deepseek"
     web_search_tavily_api_key: str = ""
     web_search_deepseek_api_key: str = ""
+    ontology_enabled: bool = True
+    ontology_base_url: str = "http://localhost:3001"
+    ontology_timeout_seconds: int = 300
     read_enabled: bool = True
     bash_enabled: bool = True
     edit_enabled: bool = True
@@ -226,6 +229,12 @@ def load_settings(
         web_search_fallback=fallback,
         web_search_tavily_api_key=(merged.get("BYO_WEB_SEARCH_TAVILY_API_KEY") or "").strip(),
         web_search_deepseek_api_key=(merged.get("BYO_WEB_SEARCH_DEEPSEEK_API_KEY") or "").strip(),
+        ontology_enabled=_bool(merged, "BYO_ONTOLOGY_ENABLED", True),
+        ontology_base_url=(
+            merged.get("BYO_ONTOLOGY_BASE_URL") or "").strip() or "http://localhost:3001",
+        ontology_timeout_seconds=min(
+            900, _int(merged, "BYO_ONTOLOGY_TIMEOUT_S", 300)
+        ),
         read_enabled=_bool(merged, "BYO_READ_ENABLED", True),
         bash_enabled=_bool(merged, "BYO_BASH_ENABLED", True),
         edit_enabled=_bool(merged, "BYO_EDIT_ENABLED", True),

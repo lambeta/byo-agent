@@ -45,6 +45,7 @@ class Agent:
         web_search_client=None,
         web_search_clock=None,
         web_search_service=None,
+        ontology_service=None,
         workspace=None,
     ):
         self.settings = settings or load_settings()
@@ -95,6 +96,7 @@ class Agent:
             weather_client=weather_client,
             weather_clock=weather_clock,
             web_search_service=self._web_search_service,
+            ontology_service=ontology_service,
             workspace=self.workspace_root.canonical,
         )
         self.session = Session(self.settings, memory=memory)
