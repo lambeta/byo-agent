@@ -77,8 +77,8 @@ def test_graph_has_the_documented_shape():
     data = map_ops.graph()
     assert data["version"] == 1
     assert len(data["groups"]) == 4
-    assert len(data["nodes"]) == 13
-    assert len(data["edges"]) == 15
+    assert len(data["nodes"]) == 14
+    assert len(data["edges"]) == 16
     groups = {group["id"]: group for group in data["groups"]}
     nodes = {node["id"]: node for node in data["nodes"]}
     edges = {edge["id"]: edge for edge in data["edges"]}
@@ -86,7 +86,7 @@ def test_graph_has_the_documented_shape():
     assert len(edges) == len(data["edges"])
     for node in data["nodes"]:
         assert set(node["destination"] for node in data["nodes"]) <= {
-            "chat", "session", "memory", "tools", "turn", "observability"
+            "chat", "session", "memory", "tools", "ontology", "turn", "observability"
         }
         group = groups[node["group"]]
         assert group["x"] <= node["x"] and node["x"] + node["w"] <= group["x"] + group["w"]
@@ -126,6 +126,7 @@ def test_event_map_covers_the_recorded_vocabulary():
         "retry",
         "tool_start",
         "tool",
+        "ontology_step",
         "consolidation_start",
         "consolidation",
         "receipt",

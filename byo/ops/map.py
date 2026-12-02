@@ -54,6 +54,10 @@ NODES: list[dict[str, Any]] = [
         "shape": "box", "x": 520, "y": 190, "w": 140, "h": 56, "destination": "tools",
     },
     {
+        "id": "ontology", "label": "Ontology", "group": "harness", "stage": "tool",
+        "shape": "box", "x": 676, "y": 190, "w": 100, "h": 56, "destination": "ontology",
+    },
+    {
         "id": "reply", "label": "Reply", "group": "harness", "stage": "reply",
         "shape": "box", "x": 680, "y": 110, "w": 100, "h": 56, "destination": "turn",
     },
@@ -123,6 +127,10 @@ EDGES: list[dict[str, Any]] = [
         "label": "observe", "dashed": False,
     },
     {
+        "id": "e-tools-ontology", "source": "tools", "target": "ontology",
+        "label": "ask", "dashed": False,
+    },
+    {
         "id": "e-model-reply", "source": "model", "target": "reply",
         "label": "answer", "dashed": False,
     },
@@ -185,6 +193,9 @@ EVENT_MAP: dict[str, dict[str, Any]] = {
     },
     "tool": {
         "nodes": ["tools"], "edges": ["e-tools-model"], "label": "tool runs",
+    },
+    "ontology_step": {
+        "nodes": ["ontology"], "edges": ["e-tools-ontology"], "label": "ontology reasons",
     },
     "consolidation_start": {
         "nodes": ["consolidation"], "edges": [], "label": "memory written",
@@ -259,6 +270,12 @@ def summaries(
     tool_calls = sum(
         1 for turn in turns for step in turn.get("steps", []) if step.get("kind") == "tool"
     )
+    ontology_calls = sum(
+        1
+        for turn in turns
+        for step in turn.get("steps", [])
+        if step.get("kind") == "tool" and str(step.get("tool") or "").startswith("ontology_")
+    )
     gates = [turn.get("gate") for turn in turns if turn.get("gate")]
     if not memory_enabled:
         gate = "not configured"
@@ -283,6 +300,11 @@ def summaries(
         "context": context,
         "model": settings.effective_model(),
         "tools": _plural(tool_count, "tool"),
+        "ontology": (
+            _plural(ontology_calls, "call")
+            if ontology_calls
+            else ("no calls yet" if getattr(settings, "ontology_enabled", True) else "disabled")
+        ),
         "reply": _last_time(turns),
         "facts": _plural(facts, "fact"),
         "episodes": _plural(episodes, "episode"),

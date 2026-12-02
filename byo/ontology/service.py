@@ -3,7 +3,9 @@
 Mechanism: OntologyService.ask() posts one question to /api/chat/completions and
 collects the SSE stream: step events (the reasoning pipeline's nodes, start/end
 with the node's thought), sql events (the query the agent submitted) and one
-result event (the answer, the final SQL and the rows). terms() reads /api/terms
+result event (the answer, the final SQL and the rows). Each pipeline event is also
+handed to the optional step_sink as an ontology_step record, so the trajectory can
+project the run without re-parsing the tool's text. terms() reads /api/terms
 and /api/search/global-search for concepts, columns and tables. Every expected
 failure raises OntologyFailure with one category the tool maps to text; nothing
 is invented when the service is down.
@@ -15,7 +17,10 @@ tools that need it.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,6 +32,11 @@ from byo.ontology.client import (
 )
 
 MAX_ROWS = 100  # rows kept from the answer; the render shows fewer
+MAX_EVENT_CHARS = 4000  # one thought or SQL in a step event, like the llm record's text
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= MAX_EVENT_CHARS else text[:MAX_EVENT_CHARS] + "…"
 
 
 @dataclass
@@ -100,8 +110,27 @@ def _breadcrumb_path(hit: dict[str, Any]) -> str:
 
 
 class OntologyService:
-    def __init__(self, client: OntologyClient) -> None:
+    def __init__(
+        self,
+        client: OntologyClient,
+        step_sink: Callable[[dict[str, Any]], None] | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
         self._client = client
+        # step_sink receives one ontology_step dict per pipeline event; the Agent
+        # wires it to the trajectory. A failing sink must never lose the answer,
+        # so every emit is guarded.
+        self._step_sink = step_sink
+        self._clock = clock or time.perf_counter
+
+    def set_step_sink(self, sink: Callable[[dict[str, Any]], None] | None) -> None:
+        self._step_sink = sink
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        if self._step_sink is None:
+            return
+        with contextlib.suppress(Exception):
+            self._step_sink(event)
 
     def ask(self, question: str) -> OntologyAnswer:
         question = (question or "").strip()
@@ -109,6 +138,7 @@ class OntologyService:
             raise OntologyFailure("empty query", "Provide a non-empty question.")
         steps: list[ReasoningStep] = []
         open_step: ReasoningStep | None = None
+        open_since = 0.0
         submitted_sql = ""
         answer_payload: dict[str, Any] | None = None
         try:
@@ -118,13 +148,43 @@ class OntologyService:
                     node = str(event.get("node") or "unknown")
                     label = str(event.get("label") or node)
                     if event.get("phase") == "end" and open_step is not None:
-                        open_step.thought = str(event.get("thought") or "")
+                        thought = str(event.get("thought") or "")
+                        open_step.thought = thought
                         open_step = None
+                        self._emit(
+                            {
+                                "phase": "end",
+                                "node": node,
+                                "label": label,
+                                "thought": _clip(thought),
+                                "duration_ms": max(
+                                    0, int((self._clock() - open_since) * 1000)
+                                ),
+                                "question": question,
+                            }
+                        )
                     elif event.get("phase") == "start":
                         open_step = ReasoningStep(node=node, label=label)
                         steps.append(open_step)
+                        open_since = self._clock()
+                        self._emit(
+                            {
+                                "phase": "start",
+                                "node": node,
+                                "label": label,
+                                "question": question,
+                            }
+                        )
                 elif kind == "sql":
                     submitted_sql = str(event.get("sql") or submitted_sql)
+                    self._emit(
+                        {
+                            "phase": "sql",
+                            "node": str(event.get("node") or "unknown"),
+                            "sql": _clip(submitted_sql),
+                            "question": question,
+                        }
+                    )
                 elif kind == "result":
                     payload = event.get("answer")
                     answer_payload = payload if isinstance(payload, dict) else {}

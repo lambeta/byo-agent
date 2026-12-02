@@ -88,6 +88,14 @@ class Agent:
             )
         else:
             self._web_search_service = None
+        if ontology_service is not None:
+            self._ontology_service = ontology_service
+        elif getattr(self.settings, "ontology_enabled", True):
+            from byo.tools import default_ontology_service
+
+            self._ontology_service = default_ontology_service(self.settings)
+        else:
+            self._ontology_service = None
         self.workspace_root = resolve_workspace(workspace)
         self.tools = build_registry(
             self.conn,
@@ -96,11 +104,18 @@ class Agent:
             weather_client=weather_client,
             weather_clock=weather_clock,
             web_search_service=self._web_search_service,
-            ontology_service=ontology_service,
+            ontology_service=self._ontology_service,
             workspace=self.workspace_root.canonical,
         )
         self.session = Session(self.settings, memory=memory)
         self.trajectory = Trajectory(self.settings)
+        if self._ontology_service is not None:
+            # The sink is bound after the trajectory exists; the service guards
+            # every emit, so a trace failure never loses an ontology answer.
+            self._ontology_service.set_step_sink(self._record_ontology_step)
+
+    def _record_ontology_step(self, event: dict) -> None:
+        self.trajectory.record("ontology_step", **event)
 
     # Turn/session binding: a turn owns the Session it started in. A new chat may be
     # created while it runs; the local session keeps its history and chat_log rows in

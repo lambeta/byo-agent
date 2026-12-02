@@ -42,7 +42,7 @@ def build_registry(
         for tool in web_search.make_tools(settings, web_search_service):
             registry.register(tool)
     if getattr(settings, "ontology_enabled", True):
-        service = ontology_service or _default_ontology_service(settings)
+        service = ontology_service or default_ontology_service(settings)
         for tool in ontology.make_tools(settings, service):
             registry.register(tool)
     if memory is not None:
@@ -52,7 +52,7 @@ def build_registry(
     return registry
 
 
-def _default_ontology_service(settings):
+def default_ontology_service(settings):
     from byo.ontology.client import HttpOntologyClient
     from byo.ontology.service import OntologyService
 

@@ -24,6 +24,7 @@ from byo.memory.semantic.store import FactStore
 from byo.ops import feed as feed_mod
 from byo.ops import highlight, observability, turn_detail
 from byo.ops import map as map_ops
+from byo.ops import ontology as ontology_ops
 from byo.ops.receipt import build as build_receipt
 from byo.ops.trajectory import redact
 
@@ -581,6 +582,12 @@ def make_handler(dash: Dashboard):
                     )
                 if path == "/api/tools":
                     return _json(self, 200, dash.tools_payload())
+                if path == "/api/ontology":
+                    return _json(
+                        self,
+                        200,
+                        ontology_ops.payload(dash.settings.home, _window(query)),
+                    )
                 if path == "/api/memory":
                     return _json(self, 200, dash.memory())
                 if path == "/api/settings":
