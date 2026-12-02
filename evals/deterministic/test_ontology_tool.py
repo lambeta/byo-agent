@@ -42,7 +42,7 @@ def run_terms(settings, conn, args, **kwargs):
 
 
 def test_ontology_defaults(home):
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     assert settings.ontology_enabled is True
     assert settings.ontology_base_url == "http://localhost:3001"
     assert settings.ontology_timeout_seconds == 300
@@ -50,13 +50,15 @@ def test_ontology_defaults(home):
 
 @pytest.mark.parametrize("value", ["false", "0", "no", "off"])
 def test_ontology_enabled_falsy(value, home):
-    settings = load_settings(env={"BYO_ONTOLOGY_ENABLED": value}, home=home)
+    settings = load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_ONTOLOGY_ENABLED": value}, home=home
+    )
     assert settings.ontology_enabled is False
 
 
 def test_ontology_enabled_typo_is_a_config_error(home):
     with pytest.raises(ConfigError):
-        load_settings(env={"BYO_ONTOLOGY_ENABLED": "maybe"}, home=home)
+        load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_ONTOLOGY_ENABLED": "maybe"}, home=home)
 
 
 def test_ontology_timeout_clamped_and_base_url_read(home):

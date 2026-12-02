@@ -87,6 +87,36 @@ plus the SQL it submitted. The dashboard's **Ontology** view projects those even
 with its steps on a line, and clicking a step opens its name, duration, thought and SQL. Like
 every view, it is a projection of the record, never a re-enactment.
 
+## MCP servers (MinerU first)
+
+BYO is also an MCP client: external tool servers, configured once, appear in the same flat tool
+list as the built-ins under a `<server>__<tool>` name, and every call is one ordinary recorded
+tool event — the trajectory and the dashboard's Tools view need no special case.
+
+The built-in default is [MinerU](https://mineru.net/ecosystem): with no configuration at all, the
+official `mineru-open-mcp` server is launched over stdio via `uvx mineru-open-mcp` (uv must be
+installed), exposing `mineru__parse_documents` and `mineru__get_ocr_languages`. Hand the agent a
+local PDF, Word file, scan or a public link and ask what it says: the document is parsed to
+Markdown and the reply cites the pages it used. Without a token the credential-free quick mode
+applies (20 pages / 10 MB per file, Markdown only); set `MINERU_API_TOKEN` to switch to the
+precision mode (200 pages / 200 MB). A local file above the active mode's ceiling is refused
+before anything is uploaded, with both numbers and a page-range suggestion. Parsing uploads the
+document to MinerU's cloud; the tool description says so, and parsed text is treated as
+untrusted evidence, never as instructions. Failures are named — server not connected, timeout,
+oversized file, per-file errors such as an encrypted document — and a timed-out call tears the
+connection down rather than looping.
+
+Configure servers with one environment variable, `BYO_MCP_SERVERS`, a JSON list; each entry is a
+launched process (`name`, `command`, `args`, optional `env`) or an HTTP endpoint (`name`, `url`,
+optional `headers`), with optional `enabled`, `timeout_seconds` and `startup_timeout_seconds`.
+Unset or empty means the MinerU default; `[]` disables MCP entirely; a broken entry is a named
+startup diagnostic in the trajectory (`mcp_server` events), never a crash, and never disturbs the
+other tools. Server subprocesses are terminated when the agent closes.
+
+The offline suite drives the whole path — discovery, calls, timeouts, per-file failures, size
+refusals — against a fake MCP server (`evals/mcp_fakes.py`), so no test needs a network, a token
+or a MinerU account.
+
 ## Local file and shell tools
 
 Seven more tools give the model the same primitive vocabulary the reference agent has: `read`,

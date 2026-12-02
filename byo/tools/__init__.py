@@ -27,6 +27,7 @@ def build_registry(
     web_search_service=None,
     ontology_service=None,
     workspace=None,
+    mcp_manager=None,
 ) -> ToolRegistry:
     root = resolve_workspace(workspace)
     registry = ToolRegistry()
@@ -49,6 +50,12 @@ def build_registry(
         for tool in memory_admin.make_tools(conn, settings, memory):
             registry.register(tool)
     _register_local_tools(registry, settings, root)
+    # MCP tools land last: their <server>__<tool> names cannot shadow a built-in,
+    # and registering after the closed set keeps that guarantee visible.
+    from byo.mcp.tools import make_tools as make_mcp_tools
+
+    for tool in make_mcp_tools(settings, mcp_manager):
+        registry.register(tool)
     return registry
 
 

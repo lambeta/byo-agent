@@ -16,6 +16,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from byo.mcp.config import McpConfigError, parse_servers
+
 PROVIDERS = ("anthropic", "openai")
 DEFAULT_PORT = 7777
 
@@ -114,6 +116,7 @@ class Settings:
     ls_enabled: bool = True
     grep_enabled: bool = True
     find_enabled: bool = True
+    mcp_servers: tuple = ()
 
     @property
     def dotenv_path(self) -> Path:
@@ -198,6 +201,10 @@ def load_settings(
         raise ConfigError(
             f"BYO_WEB_SEARCH_FALLBACK is {fallback!r}; expected 'deepseek' or 'none'."
         )
+    try:
+        mcp_servers = parse_servers(merged.get("BYO_MCP_SERVERS") or "", merged)
+    except McpConfigError as exc:
+        raise ConfigError(str(exc)) from exc
     return Settings(
         home=home_path,
         provider=provider,
@@ -242,6 +249,7 @@ def load_settings(
         ls_enabled=_bool(merged, "BYO_LS_ENABLED", True),
         grep_enabled=_bool(merged, "BYO_GREP_ENABLED", True),
         find_enabled=_bool(merged, "BYO_FIND_ENABLED", True),
+        mcp_servers=tuple(mcp_servers),
     )
 
 

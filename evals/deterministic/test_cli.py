@@ -9,7 +9,7 @@ from byo.gateway.cli import main
 
 
 def test_missing_key_exits_two_with_one_actionable_line(home, capsys):
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     assert main(settings=settings, reader=lambda prompt: "") == 2
     out = "".join(capsys.readouterr().out.split())
     assert "BYO_API_KEY" in out
@@ -75,7 +75,7 @@ def test_python_m_byo_runs_the_entrypoint():
 def test_memory_command_shows_facts_and_pending(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     agent = Agent(settings, adapter=script(), memory=None)
     agent.conn.execute("INSERT INTO facts (subject, content) VALUES ('alex', 'prefers mornings')")
@@ -98,7 +98,7 @@ def test_memory_command_shows_facts_and_pending(home, capsys):
 def test_a_turn_prints_steps_before_the_reply(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     agent = Agent(
         settings,
@@ -121,7 +121,7 @@ def test_a_turn_prints_steps_before_the_reply(home, capsys):
 def test_a_transport_retry_is_announced_before_the_reply(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     agent = Agent(
         settings,
@@ -158,7 +158,7 @@ def test_a_gate_decision_is_announced_before_the_reply(home, conn, capsys):
     from byo.app import Agent
     from byo.memory import Memory
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     adapter = script(
         text('{"needs_memory": true, "reason": "about a person"}'),
@@ -175,7 +175,7 @@ def test_a_gate_decision_is_announced_before_the_reply(home, conn, capsys):
 def test_a_refusal_is_reported_as_an_error_line(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     agent = Agent(settings, adapter=script(error("Refused", "nope")), memory=None)
 
@@ -188,7 +188,7 @@ def test_a_refusal_is_reported_as_an_error_line(home, capsys):
 def test_the_step_limit_final_answer_is_announced(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     settings.max_iterations = 1
     agent = Agent(
@@ -209,7 +209,7 @@ def test_the_step_limit_final_answer_is_announced(home, capsys):
 def test_blank_lines_are_skipped_and_quit_exits_zero(home, capsys):
     from byo.app import Agent
 
-    settings = load_settings(env={}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=home)
     settings.ensure_home()
     agent = Agent(settings, adapter=script(), memory=None)
 

@@ -41,6 +41,7 @@ EXPECTED = {
     "BYO_LS_ENABLED",
     "BYO_GREP_ENABLED",
     "BYO_FIND_ENABLED",
+    "BYO_MCP_SERVERS",
 }
 
 
@@ -81,4 +82,6 @@ def test_documented_numeric_defaults_match_the_code(settings):
 
 def test_runtime_dependency_budget():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    assert len(data["project"]["dependencies"]) == 4
+    # Five: the four original runtime dependencies plus the official mcp SDK,
+    # admitted strictly as transport plumbing for the MCP client layer (FR-021).
+    assert len(data["project"]["dependencies"]) == 5

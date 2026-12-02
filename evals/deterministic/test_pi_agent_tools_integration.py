@@ -53,7 +53,9 @@ def test_each_local_tool_flag_defaults_to_true(settings, field):
 @pytest.mark.parametrize("field", sorted(LOCAL_FLAGS))
 def test_each_local_tool_flag_parses_false_independently(home, field):
     env_name = LOCAL_FLAGS[field]
-    parsed = load_settings(env={"BYO_HOME": str(home), env_name: "false"}, home=home)
+    parsed = load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home), env_name: "false"}, home=home
+    )
     assert getattr(parsed, field) is False
     for other in LOCAL_FLAGS:
         if other != field:
@@ -62,19 +64,25 @@ def test_each_local_tool_flag_parses_false_independently(home, field):
 
 @pytest.mark.parametrize("raw", ["0", "no", "off"])
 def test_local_tool_flags_accept_the_existing_false_spellings(home, raw):
-    parsed = load_settings(env={"BYO_HOME": str(home), "BYO_READ_ENABLED": raw}, home=home)
+    parsed = load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home), "BYO_READ_ENABLED": raw}, home=home
+    )
     assert parsed.read_enabled is False
 
 
 @pytest.mark.parametrize("raw", ["1", "true", "yes", "on"])
 def test_local_tool_flags_accept_the_existing_true_spellings(home, raw):
-    parsed = load_settings(env={"BYO_HOME": str(home), "BYO_BASH_ENABLED": raw}, home=home)
+    parsed = load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home), "BYO_BASH_ENABLED": raw}, home=home
+    )
     assert parsed.bash_enabled is True
 
 
 def test_local_tool_flags_reject_a_non_boolean(home):
     with pytest.raises(ConfigError, match="BYO_GREP_ENABLED"):
-        load_settings(env={"BYO_HOME": str(home), "BYO_GREP_ENABLED": "maybe"}, home=home)
+        load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home), "BYO_GREP_ENABLED": "maybe"}, home=home
+    )
 
 
 def test_agent_captures_an_injectable_workspace_once(settings, conn, monkeypatch, tmp_path):
@@ -243,7 +251,7 @@ def test_t01_one_turn_file_question_with_write_edit_and_bash_disabled(home, conn
 
 
 def test_t07_read_errors_feed_back_and_the_turn_completes(home, conn, tmp_path):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     (work / "notes.txt").write_text("alpha\nbeta\n", encoding="utf-8")
@@ -419,7 +427,7 @@ def _spy_shell(monkeypatch, outcome_for):
 
 
 def test_t13_real_shell_runs_a_command_inside_the_workspace(conn, home, tmp_path):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     registry = build_registry(conn, settings, workspace=work)
@@ -436,7 +444,7 @@ def test_t13_real_shell_runs_a_command_inside_the_workspace(conn, home, tmp_path
 
 
 def test_t17_real_shell_cannot_write_outside_the_workspace(conn, home, tmp_path):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     outside = tmp_path / "outside.txt"
@@ -451,7 +459,7 @@ def test_t17_real_shell_cannot_write_outside_the_workspace(conn, home, tmp_path)
 
 
 def test_t14_non_zero_exit_feeds_back_honestly(home, conn, tmp_path, monkeypatch):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     _spy_shell(
@@ -482,7 +490,7 @@ def test_t14_non_zero_exit_feeds_back_honestly(home, conn, tmp_path, monkeypatch
 
 
 def test_t15_timeout_feeds_back_and_the_turn_completes(home, conn, tmp_path, monkeypatch):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     _spy_shell(
@@ -512,7 +520,7 @@ def test_t15_timeout_feeds_back_and_the_turn_completes(home, conn, tmp_path, mon
 def test_t16_over_64_kib_output_is_tailed_and_counted(home, conn, tmp_path, monkeypatch):
     from byo.tools import shell_tool
 
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     big = b"y" * (100 * 1024)
@@ -586,7 +594,7 @@ def test_t16_over_64_kib_output_is_tailed_and_counted(home, conn, tmp_path, monk
 def test_t18_refusal_never_reaches_the_runner_while_safe_deletion_runs(
     home, conn, tmp_path, monkeypatch
 ):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     calls = _spy_shell(
@@ -617,7 +625,7 @@ def test_t18_refusal_never_reaches_the_runner_while_safe_deletion_runs(
 
 
 def test_t20_repair_loop_uses_untrusted_output_as_data(home, conn, tmp_path, monkeypatch):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     hostile = (
@@ -688,7 +696,7 @@ FLAG_TO_TOOL = {
 
 
 def test_t12_all_local_tools_are_on_by_default(home, conn, tmp_path):
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     registry = build_registry(conn, settings, workspace=work)
@@ -697,7 +705,9 @@ def test_t12_all_local_tools_are_on_by_default(home, conn, tmp_path):
 
 @pytest.mark.parametrize("flag,tool", sorted(FLAG_TO_TOOL.items()))
 def test_t12_disabling_a_flag_removes_exactly_its_declaration(home, conn, tmp_path, flag, tool):
-    settings = load_settings(env={"BYO_HOME": str(home), flag: "false"}, home=home)
+    settings = load_settings(
+        env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home), flag: "false"}, home=home
+    )
     work = tmp_path / "work"
     work.mkdir()
     registry = build_registry(conn, settings, workspace=work)
@@ -710,7 +720,7 @@ def test_t12_disabling_a_flag_removes_exactly_its_declaration(home, conn, tmp_pa
 def test_t19_mixed_calls_record_exactly_one_event_each(home, conn, tmp_path):
     from byo.ops.observability import group_turns
 
-    settings = load_settings(env={"BYO_HOME": str(home)}, home=home)
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]", "BYO_HOME": str(home)}, home=home)
     work = tmp_path / "work"
     work.mkdir()
     (work / "token.txt").write_text("sk-ant-abcdefghijklmnopqrst\n", encoding="utf-8")

@@ -27,7 +27,7 @@ def test_commands_keep_the_reference_shape(capsys):
 
 def test_default_address_matches(settings):
     assert settings.port == 7777
-    assert load_settings(env={}).home.name == ".byo"
+    assert load_settings(env={"BYO_MCP_SERVERS": "[]"}).home.name == ".byo"
 
 
 def test_home_layout_matches(settings):
