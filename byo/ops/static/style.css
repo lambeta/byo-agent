@@ -339,6 +339,15 @@ h1 {
 /* align-items: start — a long card (a tool with a long description) must not
    stretch its row neighbours into tall blank panels. */
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--byo-space-3); margin-bottom: var(--byo-space-3); align-items: start; }
+/* Bento tiles (Tools): long descriptions take a double-width tile, dense flow
+   packs the gaps short cards used to leave. Below two usable columns the wide
+   tile falls back to one column so it can never force an implicit overflow
+   column. */
+.grid.bento { grid-auto-flow: dense; }
+.grid.bento .tile-wide { grid-column: span 2; }
+@media (max-width: 700px) {
+  .grid.bento .tile-wide { grid-column: auto; }
+}
 .stat { font: 900 28px/1.1 var(--byo-font-display); font-variant-numeric: tabular-nums; }
 table { width: 100%; border-collapse: collapse; font-size: var(--byo-text-2); font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: var(--byo-contour-w) solid var(--byo-ink); vertical-align: top; }

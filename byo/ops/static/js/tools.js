@@ -5,8 +5,11 @@
 function toolsView(data) {
   const tools = (data && data.tools) || [];
   const results = (data && data.results) || [];
+  // Bento tiles: a long description earns a double-width tile; short cards stay
+  // compact and dense flow packs the gaps they used to leave.
   const cards = tools.map(function (tool) {
-    return '<div class="card"><div class="meta"><code>' + esc(tool.name) + '</code></div>' +
+    const wide = (tool.description || '').length > 140;
+    return '<div class="card' + (wide ? ' tile-wide' : '') + '"><div class="meta"><code>' + esc(tool.name) + '</code></div>' +
       '<div>' + esc(tool.description) + '</div>' +
       '<details><summary class="meta">input schema</summary>' +
       '<pre class="mono">' + esc(JSON.stringify(tool.input_schema, null, 2)) + '</pre></details></div>';
@@ -21,7 +24,7 @@ function toolsView(data) {
   return (
     '<section class="card"><h1>Available</h1>' +
     '<p class="meta">The capabilities the model can call this turn — served from the live registry.</p>' +
-    '<div class="grid">' + (cards || '<p class="empty">No tools registered.</p>') + '</div></section>' +
+    '<div class="grid bento">' + (cards || '<p class="empty">No tools registered.</p>') + '</div></section>' +
     '<section class="card"><h1>Results</h1>' +
     '<p class="meta">What recent tool calls produced, read from the recorded trajectory.</p>' +
     (rows
