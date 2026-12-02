@@ -1,9 +1,11 @@
 const state = { data: null, view: 'overview', live: null, map: null, mapError: false, window: '7d',
-  session: 'default', viewing: null, handoffTurnId: null, chatGen: 0, tools: null, memory: null };
+  session: 'default', viewing: null, handoffTurnId: null, chatGen: 0, tools: null, memory: null,
+  ontology: null };
 
 const VIEW_HEADS = {
   overview: ['Overview', 'The runtime map, live.'],
   tools: ['Tools', 'What the agent can call, and what its calls produced.'],
+  ontology: ['Ontology', 'Each ontology question\'s reasoning pipeline, step by step.'],
   memory: ['Memory', 'Facts and episodes the agent kept.'],
   observe: ['Observability', 'Turns, timing and spend.'],
   settings: ['Settings', 'Provider, model and key.'],
@@ -49,6 +51,21 @@ function render() {
       });
     } else {
       view.innerHTML = toolsView(state.tools);
+    }
+  }
+  else if (name === 'ontology') {
+    setHead('ontology');
+    if (state.ontology === null) {
+      view.innerHTML = '<p class="empty">loading ontology runs…</p>';
+      API.get('/api/ontology?window=all').then(function (payload) {
+        state.ontology = payload;
+        if (viewName() === 'ontology') render();
+      }).catch(function () {
+        state.ontology = { runs: [] };
+        if (viewName() === 'ontology') render();
+      });
+    } else {
+      view.innerHTML = ontologyView(state.ontology);
     }
   }
   else if (name === 'memory') {
@@ -225,6 +242,13 @@ async function refresh() {
       state.tools = await API.get('/api/tools');
     } catch (error) {
       state.tools = { tools: [], results: [] };
+    }
+  }
+  if (viewName() === 'ontology') {
+    try {
+      state.ontology = await API.get('/api/ontology?window=all');
+    } catch (error) {
+      state.ontology = { runs: [] };
     }
   }
   if (viewName() === 'memory') {

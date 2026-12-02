@@ -26,7 +26,7 @@ Without a key, the agent prints the one variable to set and exits 2.
 
 ```bash
 byo                      # chat in the terminal; drag while it works
-byo dashboard            # http://127.0.0.1:7777 — Overview, Tools, Chat, Memory and Observability
+byo dashboard            # http://127.0.0.1:7777 — Overview, Tools, Ontology, Chat, Memory and Observability
 byo trajectory           # render the newest recorded trajectory
 make eval                # the offline deterministic suite (no key, no network)
 make gate                # the same checks, one line each, non-zero on failure
@@ -38,7 +38,8 @@ context, the loop and tools, the reply, the memory stores, the trajectory and sp
 part when its step actually starts and keeps it lit for as long as the step runs — a two-second
 model call is a two-second light, not a pulse — and every round and tool call stays countable. From
 the browser or the terminal, the map is a projection of the recorded turn, never a re-enactment. Click a node to open its view —
-the Tools node opens the Tools view (the fifteen tools the model can call, plus what recent calls produced), the
+the Tools node opens the Tools view (the seventeen tools the model can call, plus what recent calls produced), the
+Ontology node lights while an ontology question runs and opens the Ontology view, the
 memory nodes open the Memory view (the gate's calls, facts, episodes, consolidation); click a loop or reply
 (or a turn in the list) to read one turn's summary, one-axis timeline, hotspots and raw record. Evals and release stay command-line tools and are deliberately not on the
 map.
@@ -69,6 +70,22 @@ month, no card) and returns titled, URL-cited snippets with a retrieval time. Re
 untrusted excerpts: the reply cites every URL it relies on and says when they did not answer.
 When the Tavily free quota is exhausted (HTTP 432), the tool falls back once to the DeepSeek
 Search API — paid, opt-in via `BYO_WEB_SEARCH_DEEPSEEK_API_KEY`, off by default.
+
+Ontology is two more tools over the local [Auto Ontology](https://github.com/NVIDIA/auto-ontology)
+deployment's REST API (default `http://localhost:3001`, no credential). `ontology_ask` asks a
+natural-language question about the connected business data: the deployment resolves it against
+its semantic layer, writes and runs SQL, and the tool returns the answer with the SQL and a
+summary of the reasoning steps. One question routinely takes tens of seconds, so the timeout
+defaults to 300 s. `ontology_terms` looks up governed terms, columns and tables by name, with
+descriptions and database paths. Both are read-only and honest when the service is down: the
+tool says so instead of inventing an answer. Disable them with `BYO_ONTOLOGY_ENABLED=false`;
+`BYO_ONTOLOGY_BASE_URL` and `BYO_ONTOLOGY_TIMEOUT_S` are the other two settings.
+
+Every `ontology_ask` call also appends the deployment's reasoning pipeline to the trajectory as
+`ontology_step` events — one start and end per pipeline node with the node's thought and timing,
+plus the SQL it submitted. The dashboard's **Ontology** view projects those events: each question
+with its steps on a line, and clicking a step opens its name, duration, thought and SQL. Like
+every view, it is a projection of the record, never a re-enactment.
 
 ## Local file and shell tools
 

@@ -49,6 +49,8 @@ def test_tool_set_is_closed(settings, conn):
         "save_note",
         "send_message",
         "query_weather",
+        "ontology_ask",
+        "ontology_terms",
         "manage_memory",
         "update_persona",
         "read",

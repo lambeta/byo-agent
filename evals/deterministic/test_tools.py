@@ -49,6 +49,8 @@ def test_registry_exposes_model_schemas(settings, conn):
         "save_note",
         "send_message",
         "query_weather",
+        "ontology_ask",
+        "ontology_terms",
         "read",
         "ls",
         "grep",
@@ -70,7 +72,7 @@ def test_registry_with_web_search_service(settings, conn):
     registry = build_registry(conn, settings, web_search_service=service)
     names = set(registry.names())
     assert "web_search" in names
-    assert len(names) == 13
+    assert len(names) == 15
 
 
 def test_create_and_list_events(settings, conn):
