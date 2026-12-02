@@ -11,6 +11,7 @@ USAGE = """byo — a small local agent you can read.
   byo                 chat in the terminal
   byo dashboard       the local dashboard at http://127.0.0.1:7777
   byo trajectory      render the newest recorded trajectory
+  byo mcp             report configured MCP servers and their status
   byo --version       print the version
   byo --help          this text
 """
@@ -43,6 +44,13 @@ def main(argv: list[str] | None = None) -> int:
             print("the trajectory view is not available in this build", file=sys.stderr)
             return 2
         return show(args[1:])
+    if command == "mcp":
+        try:
+            from byo.ops.mcp_report import main as mcp_report
+        except ImportError:
+            print("the MCP report is not available in this build", file=sys.stderr)
+            return 2
+        return mcp_report()
     print(f"byo: unknown command {command!r}\n", file=sys.stderr)
     print(USAGE, end="", file=sys.stderr)
     return 1

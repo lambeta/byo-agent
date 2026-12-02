@@ -51,10 +51,13 @@ def build_registry(
             registry.register(tool)
     _register_local_tools(registry, settings, root)
     # MCP tools land last: their <server>__<tool> names cannot shadow a built-in,
-    # and registering after the closed set keeps that guarantee visible.
+    # and registering after the closed set keeps that guarantee visible. The
+    # built-in names are the reserved set for the deterministic conflict rules:
+    # a mirrored name colliding with one is dropped and reported at startup.
     from byo.mcp.tools import make_tools as make_mcp_tools
 
-    for tool in make_mcp_tools(settings, mcp_manager):
+    registry.builtin_names = registry.names()
+    for tool in make_mcp_tools(settings, mcp_manager, reserved=registry.builtin_names):
         registry.register(tool)
     return registry
 

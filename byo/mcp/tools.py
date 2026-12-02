@@ -10,6 +10,13 @@ guards from its published contract: a local-file size check against the active
 mode's ceiling before anything is uploaded, and a per-file envelope rendering that
 keeps partial failures and truncation visible.
 
+Naming conflicts resolve by deterministic rules, applied in declaration order and
+reported at startup: a mirrored name that is invalid for the model (only letters,
+digits, '-' and '_', at most 64 characters) is dropped; a name already claimed by
+a built-in tool (the reserved set) is dropped, the built-in always wins; and a
+duplicate mirrored name is dropped, the first declaration in configuration order
+wins. A dropped tool is a startup diagnostic, never a silent shadowing.
+
 Rejected alternative: passing the server's JSON envelope through verbatim. The
 model would have to rediscover which file failed and why on every call; rendering
 it here keeps the failure names stable and testable.
@@ -19,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -35,6 +43,10 @@ from byo.tools.registry import Tool
 MAX_INLINE_CHARS = 20_000
 _HEAD_CHARS = 4_000
 
+# The model-facing name contract: what the providers accept as a tool name.
+NAME_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
+NAME_MAX = 64
+
 PARSE_TOOL = "parse_documents"
 
 CLOUD_DISCLOSURE = (
@@ -45,23 +57,74 @@ CLOUD_DISCLOSURE = (
 )
 
 
-def make_tools(settings, manager: McpManager | None) -> list[Tool]:
-    """One Tool per discovered tool on every connected server; failures stay out."""
+def make_tools(settings, manager: McpManager | None, reserved=()) -> list[Tool]:
+    """One Tool per mirrored tool on every connected server; conflicts stay out.
+
+    reserved is the set of names already claimed (the built-in tools): a mirrored
+    name colliding with one is dropped by the same deterministic rule, so the
+    registry can register every returned tool without a name ever being overwritten.
+    """
     if manager is None:
         return []
+    keep, _dropped = _resolve_names(manager, reserved)
     tools: list[Tool] = []
+    for state, remote in keep:
+        tools.append(_mirror(settings, manager, state, remote))
+    return tools
+
+
+def find_conflicts(manager: McpManager | None, reserved=()) -> list[dict[str, str]]:
+    """The deterministic naming conflicts of the current configuration.
+
+    One record per dropped tool: the server it came from, the remote name, the
+    mirrored name it would have taken and the reason it was dropped. Declaration
+    order is the only input, so the same configuration always reports the same
+    conflicts.
+    """
+    if manager is None:
+        return []
+    _keep, dropped = _resolve_names(manager, reserved)
+    return dropped
+
+
+def _resolve_names(manager: McpManager, reserved) -> tuple[list, list[dict[str, str]]]:
+    """Apply the naming rules in declaration order: keepers and dropped records."""
+    keep: list = []
+    dropped: list[dict[str, str]] = []
+    reserved = set(reserved)
+    claimed = set(reserved)
     for state in manager.states():
         if state.status != "connected":
             continue
         for remote in state.tools:
-            tools.append(_mirror(settings, manager, state, remote))
-    return tools
+            name = f"{state.config.name}__{remote.name}"
+            reason = None
+            if len(name) > NAME_MAX or not NAME_PATTERN.match(name):
+                reason = "not a valid tool name for the model"
+            elif name in reserved:
+                reason = f"shadows the built-in tool '{name}'"
+            elif name in claimed:
+                reason = "declared earlier by another server tool"
+            if reason is None:
+                claimed.add(name)
+                keep.append((state, remote))
+            else:
+                dropped.append(
+                    {
+                        "server": state.config.name,
+                        "tool": remote.name,
+                        "name": name,
+                        "reason": reason,
+                    }
+                )
+    return keep, dropped
 
 
-def startup_diagnostics(manager: McpManager | None) -> list[dict[str, Any]]:
+def startup_diagnostics(manager: McpManager | None, reserved=()) -> list[dict[str, Any]]:
     """One turn-less record per configured server, for the trajectory."""
     if manager is None:
         return []
+    conflicts = find_conflicts(manager, reserved)
     diagnostics = []
     for state in manager.states():
         diagnostics.append(
@@ -72,6 +135,7 @@ def startup_diagnostics(manager: McpManager | None) -> list[dict[str, Any]]:
                 "status": state.status,
                 "reason": state.reason,
                 "tools": [t.name for t in state.tools],
+                "conflicts": [c for c in conflicts if c["server"] == state.config.name],
             }
         )
     return diagnostics
