@@ -195,6 +195,15 @@ function renderSessionPicker(sessions) {
   }).join('');
 }
 
+// The scroll hint fade is only honest while the map actually overflows its wrap.
+function updateMapScrollHint() {
+  document.querySelectorAll('.map-scroll').forEach(function (wrap) {
+    const inner = wrap.querySelector('.map-wrap');
+    wrap.classList.toggle('scrollable',
+      !!inner && inner.scrollWidth > inner.clientWidth + 1);
+  });
+}
+
 function renderOverview() {
   const view = document.getElementById('view');
   if (state.mapError) {
@@ -208,6 +217,7 @@ function renderOverview() {
   }
   view.innerHTML = overviewView(state.map);
   mapBind(state.map);
+  updateMapScrollHint();
   if (typeof MapLive !== 'undefined') {
     // A refresh re-renders the SVG; keep the running poller so the settle is not cut short.
     if (MapLive.started) MapLive.tick(); else MapLive.start();
@@ -574,11 +584,49 @@ async function send(message) {
   });
 
   const dockClose = document.getElementById('dock-close');
-  dockClose.addEventListener('click', function () { body.classList.add('dock-closed'); });
-  document.getElementById('dock-reopen').addEventListener('click', function () {
-    body.classList.remove('dock-closed');
+  const dockReopen = document.getElementById('dock-reopen');
+
+  // Dock: below DOCK_NARROW the chat auto-collapses so the main area keeps the
+  // full width; a manual open/close wins over the width rule and persists.
+  // 1560 = rail 220 + resizer 8 + dock 360 + map 972: the narrowest window where
+  // an open dock still leaves the runtime map whole.
+  const DOCK_NARROW = 1560;
+  let dockChoice = null;
+  try { dockChoice = localStorage.getItem('byo-dock-open'); } catch (error) { /* private mode */ }
+  function applyDock() {
+    const open = dockChoice === null
+      ? window.innerWidth >= DOCK_NARROW
+      : dockChoice === '1';
+    body.classList.toggle('dock-closed', !open);
+    updateMapScrollHint();
+  }
+  function setDockChoice(value) {
+    dockChoice = value;
+    try { localStorage.setItem('byo-dock-open', value); } catch (error) { /* private mode */ }
+    applyDock();
+  }
+  dockClose.addEventListener('click', function () { setDockChoice('0'); });
+  dockReopen.addEventListener('click', function () {
+    setDockChoice('1');
     const input = document.getElementById('chat-input');
     if (input) input.focus();
+  });
+  applyDock();
+
+  // Crossing either breakpoint re-settles the shell: the dock follows the width
+  // rule until the person chooses, and the overview swaps between the graphic
+  // map and the text-first narrow layout.
+  let wasNarrow = window.innerWidth < DOCK_NARROW;
+  let wasPhone = window.matchMedia('(max-width: 900px)').matches;
+  window.addEventListener('resize', function () {
+    const narrow = window.innerWidth < DOCK_NARROW;
+    if (narrow !== wasNarrow) { wasNarrow = narrow; applyDock(); }
+    const phone = window.matchMedia('(max-width: 900px)').matches;
+    if (phone !== wasPhone) {
+      wasPhone = phone;
+      if (viewName() === 'overview' && state.map) renderOverview();
+    }
+    updateMapScrollHint();
   });
 
   const resizer = document.getElementById('dock-resizer');
