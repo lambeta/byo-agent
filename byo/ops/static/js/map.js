@@ -144,7 +144,7 @@ function mapSvg(data) {
       esc(group.label) + '</text>';
   }).join('');
   const labelled = new Set([
-    'e-gate-facts', 'e-model-tools', 'e-tools-model', 'e-reply-surfaces',
+    'e-gate-facts', 'e-model-tools', 'e-tools-model', 'e-tools-ontology', 'e-reply-surfaces',
     'e-reply-record', 'e-reply-consolidation', 'e-consolidation-facts', 'e-record-cost'
   ]);
   const edges = data.map.edges.map(function (edge) {
@@ -286,6 +286,7 @@ function mapNodeClick(id) {
   else if (node.destination === 'session') location.hash = '#chat';
   else if (node.destination === 'memory') location.hash = '#memory';
   else if (node.destination === 'tools') location.hash = '#tools';
+  else if (node.destination === 'ontology') location.hash = '#ontology';
   else if (node.destination === 'observability') location.hash = '#observe';
   else if (node.destination === 'turn') mapOpenSelected();
 }

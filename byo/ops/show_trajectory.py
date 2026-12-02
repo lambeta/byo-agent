@@ -65,6 +65,14 @@ def summary(event: dict) -> str:
             f"receipt · USD {usd} · {event.get('tokens_in', 0)} in / "
             f"{event.get('tokens_out', 0)} out"
         )
+    if kind == "ontology_step":
+        label = event.get("label") or event.get("node") or "?"
+        phase = event.get("phase")
+        if phase == "end":
+            return f"ontology · {label} · done · {event.get('duration_ms', 0)} ms"
+        if phase == "sql":
+            return f"ontology · SQL submitted · {_short(event.get('sql', ''))}"
+        return f"ontology · {label} · start"
     if kind == "gate_start":
         return f"gate start · {event.get('model', '?')}"
     if kind == "llm_start":

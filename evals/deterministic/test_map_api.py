@@ -112,8 +112,8 @@ def test_map_payload_contract(server):
         "window", "generated_at", "map", "turns", "active", "cursor", "skipped_lines"
     }
     assert payload["window"] == "7d"
-    assert len(payload["map"]["nodes"]) == 13
-    assert len(payload["map"]["edges"]) == 15
+    assert len(payload["map"]["nodes"]) == 14
+    assert len(payload["map"]["edges"]) == 16
     nodes = {node["id"] for node in payload["map"]["nodes"]}
     assert nodes >= {"gate", "model", "tools", "reply", "record"}
     assert all(node["summary"] for node in payload["map"]["nodes"])
@@ -131,6 +131,7 @@ def test_map_payload_contract(server):
         "retry",
         "tool_start",
         "tool",
+        "ontology_step",
         "consolidation_start",
         "consolidation",
         "receipt",

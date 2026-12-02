@@ -121,6 +121,17 @@ def cues(
                 ["e-tools-model"],
                 f"tool {event.get('tool') or 'tool'} · {outcome} · {_calls(tools)}",
             )
+        elif kind == "ontology_step":
+            label = event.get("label") or event.get("node") or "ontology"
+            phase = event.get("phase")
+            if phase == "end":
+                add(at, kind, {"ontology": "done"}, [], f"ontology · {label} · done")
+            elif phase == "sql":
+                add(at, kind, {"ontology": "live"}, ["e-tools-ontology"],
+                    "ontology · SQL submitted")
+            else:
+                add(at, kind, {"ontology": "live"}, ["e-tools-ontology"],
+                    f"ontology · {label}")
         elif kind == "consolidation_start":
             add(at, kind, {"consolidation": "live"}, [], "memory write")
         elif kind == "consolidation":
@@ -206,6 +217,8 @@ def final_states(
             touched.add("tools")
             if kind == "tool" and event.get("ok") is False:
                 tool_failed = True
+        elif kind == "ontology_step":
+            touched.add("ontology")
         elif kind in ("consolidation_start", "consolidation"):
             touched.add("consolidation")
             if kind == "consolidation":
@@ -241,6 +254,8 @@ def final_states(
         states["model"] = "failed" if "llm" in error_stages else "done"
     if "tools" in touched:
         states["tools"] = "failed" if tool_failed or "tool" in error_stages else "done"
+    if "ontology" in touched:
+        states["ontology"] = "done"
     if "consolidation" in touched:
         states["consolidation"] = "done"
     if "facts" in touched:

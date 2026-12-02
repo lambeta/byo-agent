@@ -288,6 +288,36 @@ h1 {
 }
 .chip.ok { background: var(--byo-accent-ok); color: var(--byo-ink-on-accent); }
 .chip.bad { background: var(--byo-accent-bad); color: var(--byo-ink-on-accent); }
+
+/* --- Ontology view: one question, its pipeline steps on a line -------------- */
+.onto-run-head { display: flex; justify-content: space-between; align-items: start; gap: var(--byo-space-2); }
+.onto-question { font: 700 var(--byo-text-1) var(--byo-font-body); overflow-wrap: anywhere; }
+.onto-line {
+  display: flex; align-items: stretch; flex-wrap: wrap; gap: 0;
+  margin: var(--byo-space-2) 0;
+}
+.onto-step {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 8px 10px; text-align: left; cursor: pointer;
+  border: var(--byo-contour-w) solid var(--byo-ink); border-radius: var(--byo-radius);
+  background: var(--byo-field); color: var(--byo-ink);
+  font: var(--byo-text-2) var(--byo-font-body);
+}
+.onto-step:hover { background: var(--byo-panel); }
+.onto-step[aria-expanded="true"] {
+  background: var(--byo-accent-brand); color: var(--byo-ink-on-accent);
+  box-shadow: var(--byo-shadow-row);
+}
+.onto-step.has-sql .onto-step-label::after { content: " · SQL"; font-family: var(--byo-font-mono); font-size: var(--byo-text-3); }
+.onto-step-label { font-weight: 700; }
+.onto-step-meta { color: inherit; opacity: 0.75; font: var(--byo-text-3) var(--byo-font-mono); }
+.onto-link { align-self: center; width: 18px; border-top: var(--byo-contour-w) solid var(--byo-ink); }
+.onto-detail {
+  margin: 0 0 var(--byo-space-2); padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: var(--byo-contour-w) dashed var(--byo-ink); border-radius: var(--byo-radius);
+  background: var(--byo-panel); color: var(--byo-ink); font-size: var(--byo-text-2);
+}
+.onto-output pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .steps { display: flex; flex-direction: column; gap: var(--byo-space-1); margin: var(--byo-space-2) 0; }
 .step {
   display: grid; grid-template-columns: 62px 1fr 64px; gap: var(--byo-space-2);
