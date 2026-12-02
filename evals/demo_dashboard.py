@@ -79,7 +79,7 @@ def _demo_weather_clock() -> datetime:
 def build_settings(home: Path | str) -> Settings:
     """Settings for the demo: isolated home, no key, no network."""
     _pin_timezone()
-    settings = load_settings(env={}, home=Path(home))
+    settings = load_settings(env={"BYO_MCP_SERVERS": "[]"}, home=Path(home))
     settings.api_key = ""
     settings.weather_enabled = True
     settings.web_search_enabled = False

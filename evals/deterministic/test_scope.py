@@ -28,10 +28,14 @@ def test_help_lists_only_retained_commands():
         assert name not in USAGE
 
 
-def test_dependency_budget_is_four_and_framework_free():
+def test_dependency_budget_is_five_and_framework_free():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     dependencies = data["project"]["dependencies"]
-    assert len(dependencies) == 4
+    # The fifth dependency is the official mcp SDK, admitted by the MinerU plan
+    # strictly as transport/serialization plumbing (FR-021); the loop, registry
+    # and dispatch stay repository source.
+    assert len(dependencies) == 5
+    assert any(dep.startswith("mcp") for dep in dependencies)
     for forbidden in ("langchain", "langgraph", "llama-index", "crewai", "fastapi"):
         assert not any(forbidden in dep for dep in dependencies)
 

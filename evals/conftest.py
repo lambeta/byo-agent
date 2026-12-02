@@ -24,7 +24,12 @@ def home(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(home: Path) -> Settings:
-    return load_settings(env={"BYO_HOME": str(home)}, home=home)
+    # BYO_MCP_SERVERS=[] keeps the default suite offline: without it the built-in
+    # MinerU entry would launch a real server subprocess at Agent startup. MCP
+    # tests inject their own fake-server configuration.
+    return load_settings(
+        env={"BYO_HOME": str(home), "BYO_MCP_SERVERS": "[]"}, home=home
+    )
 
 
 @pytest.fixture
