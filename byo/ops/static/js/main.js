@@ -1,6 +1,6 @@
 const state = { data: null, view: 'overview', live: null, map: null, mapError: false, window: '7d',
   session: 'default', viewing: null, handoffTurnId: null, chatGen: 0, tools: null, memory: null,
-  ontology: null, connections: null };
+  ontology: null, connections: null, attachments: [] };
 
 const VIEW_HEADS = {
   overview: ['Overview', 'The runtime map, live.'],
@@ -93,12 +93,23 @@ function render() {
   renderChat();
 }
 
+function attachmentChips(list) {
+  return (list || []).map(function (item) {
+    return '<span class="chip attach-chip">&#128206; ' + esc(item.name) + '</span>';
+  }).join('');
+}
+
 function bubble(message) {
   const me = message.role === 'user';
   // Replies are Markdown; what the person typed is shown exactly as typed.
   const body = me
     ? '<div class="bubble-body">' + esc(message.content) + '</div>'
     : '<div class="bubble-body md">' + renderMarkdown(message.content) + '</div>';
+  // Attachments ride the user bubble as chips above it, from the row's meta,
+  // so a refresh redraws them.
+  const attached = me && (message.attachments || []).length
+    ? '<div class="bubble-attachments">' + attachmentChips(message.attachments) + '</div>'
+    : '';
   // A failed/limited turn says so, and keeps the text that streamed before the failure.
   const state = !me && message.state && message.state !== 'complete'
     ? '<span class="chip' + (message.state === 'failed' ? ' bad' : '') + '" data-state="' +
@@ -118,7 +129,7 @@ function bubble(message) {
         '<div class="trace-body"><p class="empty">Open to load this turn\'s steps.</p></div>' +
       '</details>'
     : '';
-  return trace + '<div class="bubble' + (me ? ' me' : '') + '">' +
+  return trace + attached + '<div class="bubble' + (me ? ' me' : '') + '">' +
     '<div class="bubble-meta">' + (me ? 'you' : 'byo') + ' · ' + esc(stamp(message.created_at)) +
     (state ? ' ' + state : '') + '</div>' +
     partial + body + '</div>';
@@ -296,10 +307,11 @@ async function refreshMap(window) {
 // dropped), a separate chatlive.js store (no new seam needed for one lifetime rule), and
 // sessionStorage (a stale card after reload is worse than no card).
 
-function newLive(message, sessionId) {
+function newLive(message, sessionId, attachments) {
   return {
     session_id: sessionId,
     user_message: message,
+    attachments: attachments || [],
     source: 'dashboard',
     state: 'live',
     items: [],
@@ -448,13 +460,16 @@ async function send(message) {
     renderSessionPicker(state.data && state.data.sessions);
     renderChat();
   }
-  state.live = newLive(message, state.session);
+  const attached = (state.attachments || []).slice();
+  state.attachments = [];
+  paintAttachChips();
+  state.live = newLive(message, state.session, attached);
   paintLive();
   scrollChat();
   const onMap = typeof mapSetStatus === 'function' && document.getElementById('map-status');
   if (onMap) mapSetStatus('sending…');
   try {
-    await API.stream(message, function (kind, payload) {
+    await API.stream(message, attached.map(function (item) { return item.id; }), function (kind, payload) {
       // Frames belong to the turn, not to the destination that happens to be visible.
       if (!state.live) return;
       if (kind === 'gate_start') {
@@ -578,6 +593,25 @@ async function send(message) {
   return finished;
 }
 
+// Composer attachments: upload on pick, removable chips while pending, the ids
+// ride the next send. Rejections name their reason in the notice line.
+function attachNotice(text) {
+  const notice = document.getElementById('attach-notice');
+  if (notice) notice.textContent = text || '';
+}
+
+function paintAttachChips() {
+  const host = document.getElementById('attach-chips');
+  if (!host) return;
+  const list = state.attachments || [];
+  host.hidden = !list.length;
+  host.innerHTML = list.map(function (item, index) {
+    return '<span class="chip attach-chip">&#128206; ' + esc(item.name) +
+      ' <button type="button" data-remove="' + index + '" aria-label="移除附件 ' +
+      esc(item.name) + '">&times;</button></span>';
+  }).join('');
+}
+
 // Shell behaviors: rail collapse, dock collapse/reopen, drag resizer, autogrow composer.
 (function () {
   const body = document.body;
@@ -634,6 +668,38 @@ async function send(message) {
       event.preventDefault();
       document.getElementById('chat-form').requestSubmit();
     }
+  });
+
+  const fileInput = document.getElementById('chat-file');
+  document.getElementById('chat-attach').addEventListener('click', function () {
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', async function () {
+    const files = Array.from(fileInput.files || []);
+    fileInput.value = '';   // picking the same file again must fire change again
+    for (const file of files) {
+      attachNotice('正在上传 ' + file.name + '…');
+      try {
+        const result = await API.upload('/api/attachments', file, { session_id: state.session });
+        if (result && result.ok && (result.attachments || []).length) {
+          state.attachments.push(result.attachments[0]);
+          attachNotice('');
+        } else {
+          attachNotice((result && result.error && result.error.message) ||
+            (file.name + ' 上传失败'));
+        }
+      } catch (error) {
+        attachNotice(file.name + ' 上传失败：' +
+          (error && error.message ? error.message : '网络错误'));
+      }
+      paintAttachChips();
+    }
+  });
+  document.getElementById('attach-chips').addEventListener('click', function (event) {
+    const button = event.target.closest('button[data-remove]');
+    if (!button) return;
+    state.attachments.splice(Number(button.getAttribute('data-remove')), 1);
+    paintAttachChips();
   });
 
   document.getElementById('new-chat').addEventListener('click', async function () {

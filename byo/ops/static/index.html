@@ -77,9 +77,14 @@
       <div id="chat-history"></div>
       <div id="chat-live"></div>
     </div>
+    <p class="attach-notice" id="attach-notice" role="status" aria-live="polite"></p>
+    <div class="attach-chips" id="attach-chips" hidden></div>
     <form class="chatbar" id="chat-form" autocomplete="off">
       <textarea id="chat-input" rows="1" placeholder="Ask for something, or say what to remember" autocomplete="off"></textarea>
       <div class="chatbar-actions">
+        <input type="file" id="chat-file" multiple hidden
+               accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff">
+        <button type="button" id="chat-attach" title="上传附件，供 MinerU 解析" aria-label="上传附件">&#128206;</button>
         <button type="submit" class="primary">Send</button>
       </div>
     </form>

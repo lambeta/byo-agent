@@ -56,7 +56,7 @@ def function_body(source: str, name: str) -> str:
 
 def test_foundation_new_live_binds_its_session():
     body = function_body(read_static("js/main.js"), "newLive")
-    assert "function newLive(message, sessionId)" in body
+    assert "function newLive(message, sessionId, attachments)" in body
     assert "session_id: sessionId" in body
     assert "has_done: false" in body
     assert "turn_id: null" in body
@@ -326,7 +326,7 @@ def test_us3_live_card_is_session_scoped():
     assert "(state.viewing || state.session)" in visible
     assert "syncChatNotice()" in paint
     assert "liveVisible()" in paint
-    assert "newLive(message, state.session)" in function_body(main, "send")
+    assert "newLive(message, state.session, attached)" in function_body(main, "send")
     picker = function_body(main, "renderSessionPicker")
     assert "state.live.session_id" in picker
     assert ".some(" in picker
@@ -369,7 +369,8 @@ def test_us3_notice_is_a_status_line():
 def test_us3_second_send_is_refused_without_replacing():
     body = function_body(read_static("js/main.js"), "send")
     assert "state.live.state === 'live'" in body
-    assert body.index("state.live.state === 'live'") < body.index("newLive(message, state.session)")
+    refused = body.index("state.live.state === 'live'")
+    assert refused < body.index("newLive(message, state.session, attached)")
     assert "state.handoffTurnId = null" in body
     submit = between(
         read_static("js/main.js"),
