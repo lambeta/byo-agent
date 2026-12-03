@@ -398,9 +398,13 @@ function liveCard(live) {
   } else if (live.state === 'limited') {
     state = ' <span class="chip" data-state="limited">step limit</span>';
   }
+  const attached = (live.attachments || []).length
+    ? '<div class="bubble-attachments">' + attachmentChips(live.attachments) + '</div>'
+    : '';
   return '<article class="card live-card">' +
     '<div class="meta"><span>live</span><span>' + esc(live.source || 'dashboard') + '</span>' + state + '</div>' +
     '<div class="reply"><strong>you ›</strong> ' + esc(live.user_message) + '</div>' +
+    attached +
     lanes + receipt +
     '</article>';
 }

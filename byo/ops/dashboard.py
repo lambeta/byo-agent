@@ -21,6 +21,7 @@ from byo.app import Agent
 from byo.config import Settings, load_settings, missing_key_message
 from byo.memory import curation
 from byo.memory.semantic.store import FactStore
+from byo.ops import attachments as attach_mod
 from byo.ops import feed as feed_mod
 from byo.ops import highlight, observability, turn_detail
 from byo.ops import map as map_ops
@@ -265,6 +266,8 @@ class Dashboard:
             # The assistant row carries the turn id, so the chat can load that
             # turn's thinking and tool calls on demand.
             assistant = item.get("role") == "assistant"
+            # The user row carries its attachments, so a refresh redraws the chips.
+            item["attachments"] = meta.get("attachments") or [] if not assistant else []
             item["turn_id"] = str(meta.get("turn_id") or "") if assistant else ""
             item["state"] = str(meta.get("state") or "complete") if assistant else ""
             item["partial"] = str(meta.get("partial") or "") if assistant else ""
@@ -539,6 +542,33 @@ def _body(handler: BaseHTTPRequestHandler) -> dict:
     return data
 
 
+def _parse_multipart(content_type: str, raw: bytes) -> tuple[dict, list]:
+    """Split one multipart/form-data body into text fields and (name, bytes) files.
+
+    The stdlib email parser is the multipart reader: the message module is kept
+    and cgi is gone, and an upload is small enough to parse in memory.
+    """
+    from email.parser import BytesParser
+    from email.policy import default as email_policy
+
+    head = f"Content-Type: {content_type}\r\n\r\n".encode()
+    message = BytesParser(policy=email_policy).parsebytes(head + raw)
+    if not message.is_multipart():
+        raise ValueError("multipart 请求体无法解析")
+    fields: dict[str, str] = {}
+    files: list[tuple[str, bytes]] = []
+    for part in message.iter_parts():
+        filename = part.get_filename()
+        payload = part.get_payload(decode=True) or b""
+        if filename:
+            files.append((filename, payload))
+        else:
+            name = part.get_param("name", header="content-disposition")
+            if name:
+                fields[str(name)] = payload.decode("utf-8", "replace")
+    return fields, files
+
+
 def make_handler(dash: Dashboard):
     class Handler(BaseHTTPRequestHandler):
         server_version = "byo-dashboard/0.1"
@@ -635,6 +665,10 @@ def make_handler(dash: Dashboard):
         # ---- POST ---------------------------------------------------
         def do_POST(self) -> None:
             path = urlparse(self.path).path
+            if path == "/api/attachments":
+                # Multipart, with its own body cap: the global 1 MB JSON limit
+                # (MAX_BODY) is untouched.
+                return self._upload()
             try:
                 payload = _body(self)
             except ValueError as exc:
@@ -679,14 +713,71 @@ def make_handler(dash: Dashboard):
             self.end_headers()
             self.wfile.write(body)
 
+        def _upload(self) -> None:
+            content_type = self.headers.get("Content-Type") or ""
+            if not content_type.startswith("multipart/form-data"):
+                return _error(self, 400, "bad_request", "上传需要 multipart/form-data")
+            mode = attach_mod.active_mode(dash.settings)
+            limits = attach_mod.MODE_LIMITS[mode]
+            length = int(self.headers.get("Content-Length") or 0)
+            # One MiB of headroom over the file cap for the multipart envelope.
+            if length <= 0 or length > limits["bytes"] + 1024 * 1024:
+                return _error(
+                    self,
+                    413,
+                    "too_large",
+                    f"上传超过当前 MinerU 模式（{limits['label']}）的单文件上限 "
+                    f"{limits['bytes'] // 1024 // 1024} MB",
+                )
+            raw = self.rfile.read(length)
+            try:
+                fields, files = _parse_multipart(content_type, raw)
+            except ValueError as exc:
+                return _error(self, 400, "bad_request", str(exc))
+            if not files:
+                return _error(self, 400, "bad_request", "没有收到文件")
+            session_id = fields.get("session_id") or dash.agent.session.session_id
+            saved = []
+            try:
+                for filename, data in files:
+                    record = attach_mod.save(dash.settings, session_id, filename, data)
+                    saved.append(record)
+                    dash.agent.trajectory.record_activity(
+                        "attachment_upload",
+                        session_id=session_id,
+                        name=record["name"],
+                        size=record["size"],
+                        mode=mode,
+                    )
+            except attach_mod.AttachmentRejected as exc:
+                status = 413 if exc.code in ("too_large", "too_many_pages") else 400
+                return _error(self, status, exc.code, exc.message)
+            return _json(self, 200, {"ok": True, "attachments": saved})
+
+        def _resolve_attachments(self, payload: dict) -> list[dict]:
+            """The request's attachment ids as (name, path) records; a bad id is a
+            ValueError the route reports as a 400."""
+            ids = payload.get("attachments") or []
+            if not isinstance(ids, list) or len(ids) > 10:
+                raise ValueError("attachments must be a list of at most 10 ids")
+            return [
+                attach_mod.resolve(dash.settings, dash.agent.session.session_id, item)
+                for item in ids
+            ]
+
         def _chat(self, payload: dict) -> None:
             message = str(payload.get("message", "")).strip()
             if not message:
                 return _error(self, 400, "bad_request", "message is required")
+            attached = self._resolve_attachments(payload)
             if not dash.lock.acquire(blocking=False):
                 return _error(self, 409, "conflict", "a turn is already running")
+            session_id = dash.agent.session.session_id
             try:
-                result = dash.agent.respond(message, source="dashboard")
+                full = message + attach_mod.manifest_text(attached) if attached else message
+                result = dash.agent.respond(full, source="dashboard")
+                if attached:
+                    self._note_attachments(message, attached, session_id)
                 return _json(
                     self,
                     200,
@@ -695,12 +786,29 @@ def make_handler(dash: Dashboard):
             finally:
                 dash.lock.release()
 
+        def _note_attachments(
+            self, message: str, attached: list[dict], session_id: str
+        ) -> None:
+            """Put the attachment list on the user row's meta, and keep the row's
+            content the words the person typed, not the model-facing manifest.
+            Agent.respond's signature stays unchanged; this rewrites the row it
+            just logged, inside the same turn lock."""
+            meta = json.dumps({"attachments": attached}, ensure_ascii=False)
+            dash.agent.conn.execute(
+                "UPDATE chat_log SET content = ?, meta = ? WHERE id = "
+                "(SELECT MAX(id) FROM chat_log WHERE role = 'user' AND session_id = ?)",
+                (message, meta, session_id),
+            )
+            dash.agent.conn.commit()
+
         def _stream(self, payload: dict) -> None:
             message = str(payload.get("message", "")).strip()
             if not message:
                 return _error(self, 400, "bad_request", "message is required")
+            attached = self._resolve_attachments(payload)
             if not dash.lock.acquire(blocking=False):
                 return _error(self, 409, "conflict", "a turn is already running")
+            session_id = dash.agent.session.session_id
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream; charset=utf-8")
             self.send_header("Cache-Control", "no-cache")
@@ -743,9 +851,12 @@ def make_handler(dash: Dashboard):
                         # A retry frame explains why a model round restarts silently.
                         send(kind, event)
 
+                full = message + attach_mod.manifest_text(attached) if attached else message
                 result = dash.agent.respond(
-                    message, observer=observer, source="dashboard", stream=True
+                    full, observer=observer, source="dashboard", stream=True
                 )
+                if attached:
+                    self._note_attachments(message, attached, session_id)
                 receipt = build_receipt(result.llm_calls, len(result.tool_calls))
                 send("receipt", receipt)
                 send(

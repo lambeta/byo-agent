@@ -11,11 +11,19 @@ const API = {
     });
     return response.json();
   },
-  async stream(message, onFrame) {
+  async upload(path, file, fields) {
+    // No Content-Type header: the browser sets the multipart boundary itself.
+    const form = new FormData();
+    Object.entries(fields || {}).forEach(function (pair) { form.append(pair[0], pair[1]); });
+    form.append('file', file, file.name);
+    const response = await fetch(path, { method: 'POST', body: form });
+    return response.json();
+  },
+  async stream(message, attachments, onFrame) {
     const response = await fetch('/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, attachments: attachments || [] }),
     });
     if (!response.ok) {
       let payload = {};
