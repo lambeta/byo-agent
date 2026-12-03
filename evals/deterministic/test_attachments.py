@@ -27,6 +27,7 @@ from byo.mcp.config import ServerConfig
 from byo.ops import attachments as attach_mod
 from byo.ops.dashboard import make_server
 
+ROOT = Path(__file__).resolve().parents[2]
 FAKE = str(Path(__file__).resolve().parents[1] / "mcp_fakes.py")
 
 PDF_BYTES = b"%PDF-1.4\n/Type /Page\n/Type /Page\n%%EOF\n"
@@ -127,6 +128,23 @@ def test_a_pdf_over_the_page_ceiling_is_refused_at_receive_time(server):
     status, payload = upload(server, "long.pdf", b"%PDF-1.4\n" + pages)
     assert status == 413
     assert "21 页" in payload["error"]["message"] and "20 页" in payload["error"]["message"]
+
+
+def test_a_new_chat_drops_the_previous_chats_pending_attachments():
+    """The captain's ruling on BYA-28: an attachment belongs to the chat that uploaded it.
+
+    The server resolves ids only inside the session folder that holds them, so a chip
+    carried into a new chat is refused on send; the composer must start empty.
+    """
+    main = (ROOT / "byo" / "ops" / "static" / "js" / "main.js").read_text(
+        encoding="utf-8"
+    )
+    start = main.index("document.getElementById('new-chat').addEventListener")
+    handler = main[start : main.index("\n  });", start)]
+    switched = handler.index("state.session = result.session_id")
+    cleared = handler.index("state.attachments = []")
+    assert cleared > switched
+    assert handler.index("paintAttachChips()") > cleared
 
 
 def test_an_unsupported_file_type_is_refused_by_name(server):

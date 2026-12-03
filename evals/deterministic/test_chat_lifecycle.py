@@ -366,6 +366,15 @@ def test_us3_notice_is_a_status_line():
     assert "notice.textContent !== text" in body
 
 
+def test_us3_a_recorded_failure_keeps_its_reason():
+    body = function_body(read_static("js/main.js"), "send")
+    fallback = body.index("The turn ended before the reply finished.")
+    # The error frame and the catch block write the server's own message; the
+    # fallback sentence only runs when neither left an error item behind.
+    guard = body.rindex("if (!lastItem(finished, 'error', false))", 0, fallback)
+    assert guard > body.index("finished.state = 'failed'")
+
+
 def test_us3_second_send_is_refused_without_replacing():
     body = function_body(read_static("js/main.js"), "send")
     assert "state.live.state === 'live'" in body

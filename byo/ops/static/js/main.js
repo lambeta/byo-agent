@@ -575,7 +575,11 @@ async function send(message) {
   if (finished) {
     if (!finished.has_done) {
       if (finished.state === 'live') finished.state = 'failed';
-      noteFailure(finished, 'The turn ended before the reply finished.', 'turn');
+      // An error frame already recorded the server's own reason; the fallback
+      // sentence would replace it with something less useful.
+      if (!lastItem(finished, 'error', false)) {
+        noteFailure(finished, 'The turn ended before the reply finished.', 'turn');
+      }
       closeLive(finished);
       paintLive();
     } else {
@@ -707,6 +711,11 @@ function paintAttachChips() {
     if (result && result.session_id) {
       state.session = result.session_id;
       state.viewing = null;
+      // The server resolves attachment ids only inside the session folder that holds
+      // them, so a pending chip from the old chat would fail the next send; the new
+      // chat starts with none.
+      state.attachments = [];
+      paintAttachChips();
       await refresh();
       paintLive();
     }
