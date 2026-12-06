@@ -7,6 +7,7 @@ import os
 import threading
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -37,9 +38,9 @@ def get(server, path):
         return response.status, response.read()
 
 
-def write(settings, events, name="2026-11-18.jsonl"):
+def write(settings, events, name=None):
     settings.trajectories_dir.mkdir(parents=True, exist_ok=True)
-    (settings.trajectories_dir / name).write_text(
+    (settings.trajectories_dir / (name or f"{date.today().isoformat()}.jsonl")).write_text(
         "".join(json.dumps(event) + "\n" for event in events), encoding="utf-8"
     )
 
@@ -246,7 +247,7 @@ def test_turn_detail_route(server, settings):
 
 def test_feed_reports_skipped_lines_and_does_not_need_the_lock(server, settings):
     write(settings, turn_events("t_feed"))
-    path = settings.trajectories_dir / "2026-11-18.jsonl"
+    path = settings.trajectories_dir / f"{date.today().isoformat()}.jsonl"
     path.write_text(path.read_text(encoding="utf-8") + "{not json}\n", encoding="utf-8")
     with server.dashboard.lock:
         status, body = get(server, "/api/events?cursor=0")

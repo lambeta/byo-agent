@@ -70,8 +70,8 @@ def summary(event: dict) -> str:
         phase = event.get("phase")
         if phase == "end":
             return f"ontology · {label} · done · {event.get('duration_ms', 0)} ms"
-        if phase == "sql":
-            return f"ontology · SQL submitted · {_short(event.get('sql', ''))}"
+        if phase == "cypher":
+            return f"ontology · Cypher submitted · {_short(event.get('cypher', ''))}"
         return f"ontology · {label} · start"
     if kind == "gate_start":
         return f"gate start · {event.get('model', '?')}"

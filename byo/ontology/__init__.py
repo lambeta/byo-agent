@@ -1,1 +1,3 @@
-"""The Ontology capability: a client for the Auto Ontology REST API and its service."""
+"""The Ontology capability: a local SQLite store, a read-only graph query engine, the
+ask service and the model-facing tools.
+"""

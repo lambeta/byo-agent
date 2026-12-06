@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import urllib.request
+from datetime import date
 
 import pytest
 from scripted import script, text
@@ -36,7 +37,7 @@ def get(server, path):
 
 def write(settings, events, name=None):
     settings.trajectories_dir.mkdir(parents=True, exist_ok=True)
-    path = settings.trajectories_dir / (name or "2026-11-19.jsonl")
+    path = settings.trajectories_dir / (name or f"{date.today().isoformat()}.jsonl")
     path.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
 
 

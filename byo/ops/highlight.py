@@ -126,9 +126,9 @@ def cues(
             phase = event.get("phase")
             if phase == "end":
                 add(at, kind, {"ontology": "done"}, [], f"ontology · {label} · done")
-            elif phase == "sql":
+            elif phase == "cypher":
                 add(at, kind, {"ontology": "live"}, ["e-tools-ontology"],
-                    "ontology · SQL submitted")
+                    "ontology · Cypher submitted")
             else:
                 add(at, kind, {"ontology": "live"}, ["e-tools-ontology"],
                     f"ontology · {label}")

@@ -51,6 +51,10 @@ def test_registry_exposes_model_schemas(settings, conn):
         "query_weather",
         "ontology_ask",
         "ontology_terms",
+        "ontology_types",
+        "ontology_link_types",
+        "ontology_objects",
+        "ontology_links",
         "read",
         "ls",
         "grep",
@@ -72,7 +76,7 @@ def test_registry_with_web_search_service(settings, conn):
     registry = build_registry(conn, settings, web_search_service=service)
     names = set(registry.names())
     assert "web_search" in names
-    assert len(names) == 15
+    assert len(names) == 19
 
 
 def test_create_and_list_events(settings, conn):

@@ -64,6 +64,14 @@ def _window(query: dict) -> str:
     return value
 
 
+def _is_ontology_read_path(path: str) -> bool:
+    """The four ontology browser endpoints are GET-only."""
+    clean = path.rstrip("/") or "/"
+    if clean in ("/api/ontology/types", "/api/ontology/objects"):
+        return True
+    return clean.startswith(("/api/ontology/types/", "/api/ontology/objects/"))
+
+
 class Dashboard:
     def __init__(self, settings: Settings, agent: Agent | None = None) -> None:
         self.settings = settings
@@ -192,13 +200,9 @@ class Dashboard:
         for entry in diagnostics:
             # What the agent actually sees: the catalog minus the dropped names.
             prefix = entry["server"] + "__"
-            entry["mirrored"] = [
-                tool.name for tool in mirrored if tool.name.startswith(prefix)
-            ]
+            entry["mirrored"] = [tool.name for tool in mirrored if tool.name.startswith(prefix)]
         conflicts = [
-            conflict
-            for entry in diagnostics
-            for conflict in (entry.get("conflicts") or [])
+            conflict for entry in diagnostics for conflict in (entry.get("conflicts") or [])
         ]
         return {"configured": True, "servers": diagnostics, "conflicts": conflicts}
 
@@ -323,8 +327,7 @@ class Dashboard:
         return {
             "code": "mirror_write_failed",
             "message": (
-                "The readable mirror is stale; it will be retried on the next Memory "
-                "refresh."
+                "The readable mirror is stale; it will be retried on the next Memory refresh."
             ),
         }
 
@@ -374,9 +377,7 @@ class Dashboard:
         except Exception:  # noqa: BLE001 - the fact change is already committed
             return {
                 "code": "trace_write_failed",
-                "message": (
-                    "The change was saved, but the activity record could not be written."
-                ),
+                "message": ("The change was saved, but the activity record could not be written."),
             }
         return None
 
@@ -432,17 +433,11 @@ class Dashboard:
                 "warnings": warnings,
             }
         store = (
-            self.agent.memory.facts
-            if self.agent.memory is not None
-            else FactStore(self.agent.conn)
+            self.agent.memory.facts if self.agent.memory is not None else FactStore(self.agent.conn)
         )
         fact_id = _int_or_none(payload.get("id")) if action == "edit" else None
         baseline_subject = baseline_content = None
-        if (
-            action == "edit"
-            and "baseline_subject" in payload
-            and "baseline_content" in payload
-        ):
+        if action == "edit" and "baseline_subject" in payload and "baseline_content" in payload:
             baseline_subject = str(payload.get("baseline_subject") or "")
             baseline_content = str(payload.get("baseline_content") or "")
 
@@ -650,6 +645,48 @@ def make_handler(dash: Dashboard):
                         200,
                         ontology_ops.payload(dash.settings.home, _window(query)),
                     )
+                if path == "/api/ontology/types":
+                    return _json(self, 200, ontology_ops.types_payload(dash.settings.home))
+                if path.startswith("/api/ontology/types/"):
+                    api_name = unquote(path[len("/api/ontology/types/") :]).strip("/")
+                    if not api_name:
+                        return _json(self, 404, {"error": "object type was not found"})
+                    detail = ontology_ops.type_payload(dash.settings.home, api_name)
+                    if detail is None:
+                        return _json(
+                            self,
+                            404,
+                            {"error": f"object type '{api_name}' was not found"},
+                        )
+                    return _json(self, 200, detail)
+                if path == "/api/ontology/objects":
+                    type_name = (query.get("type") or [""])[0] or None
+                    page = _int_or_none((query.get("page") or ["1"])[0]) or 1
+                    page_size = _int_or_none((query.get("page_size") or ["50"])[0]) or 50
+                    return _json(
+                        self,
+                        200,
+                        ontology_ops.objects_payload(
+                            dash.settings.home,
+                            type=type_name,
+                            page=page,
+                            page_size=page_size,
+                            q=(query.get("q") or [""])[0],
+                        ),
+                    )
+                if path.startswith("/api/ontology/objects/"):
+                    raw = unquote(path[len("/api/ontology/objects/") :]).strip("/")
+                    object_id = _int_or_none(raw)
+                    if object_id is None:
+                        return _json(self, 404, {"error": f"object {raw!r} was not found"})
+                    detail = ontology_ops.object_payload(dash.settings.home, object_id)
+                    if detail is None:
+                        return _json(
+                            self,
+                            404,
+                            {"error": f"object {object_id} was not found"},
+                        )
+                    return _json(self, 200, detail)
                 if path == "/api/memory":
                     return _json(self, 200, dash.memory())
                 if path == "/api/settings":
@@ -665,6 +702,8 @@ def make_handler(dash: Dashboard):
         # ---- POST ---------------------------------------------------
         def do_POST(self) -> None:
             path = urlparse(self.path).path
+            if _is_ontology_read_path(path):
+                return _json(self, 405, {"error": "method not allowed"})
             if path == "/api/attachments":
                 # Multipart, with its own body cap: the global 1 MB JSON limit
                 # (MAX_BODY) is untouched.
@@ -754,6 +793,16 @@ def make_handler(dash: Dashboard):
                 return _error(self, status, exc.code, exc.message)
             return _json(self, 200, {"ok": True, "attachments": saved})
 
+        def _other_method(self) -> None:
+            path = urlparse(self.path).path
+            if _is_ontology_read_path(path):
+                return _json(self, 405, {"error": "method not allowed"})
+            return _error(self, 501, "not_implemented", f"{self.command} is not supported")
+
+        do_PUT = _other_method
+        do_PATCH = _other_method
+        do_DELETE = _other_method
+
         def _resolve_attachments(self, payload: dict) -> list[dict]:
             """The request's attachment ids as (name, path) records; a bad id is a
             ValueError the route reports as a 400."""
@@ -786,9 +835,7 @@ def make_handler(dash: Dashboard):
             finally:
                 dash.lock.release()
 
-        def _note_attachments(
-            self, message: str, attached: list[dict], session_id: str
-        ) -> None:
+        def _note_attachments(self, message: str, attached: list[dict], session_id: str) -> None:
             """Put the attachment list on the user row's meta, and keep the row's
             content the words the person typed, not the model-facing manifest.
             Agent.respond's signature stays unchanged; this rewrites the row it

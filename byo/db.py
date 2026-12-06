@@ -77,6 +77,64 @@ CREATE TABLE IF NOT EXISTS chat_log (
 CREATE INDEX IF NOT EXISTS chat_log_session ON chat_log (session_id, id);
 CREATE INDEX IF NOT EXISTS chat_log_pending ON chat_log (consolidated, id);
 CREATE INDEX IF NOT EXISTS facts_subject ON facts (subject);
+
+CREATE TABLE IF NOT EXISTS ontology_object_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    api_name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ontology_properties (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type_id INTEGER NOT NULL REFERENCES ontology_object_types(id),
+    name TEXT NOT NULL COLLATE NOCASE,
+    value_type TEXT NOT NULL CHECK(value_type IN ('string','number','boolean','date')),
+    required INTEGER NOT NULL DEFAULT 0 CHECK(required IN (0,1)),
+    is_key INTEGER NOT NULL DEFAULT 0 CHECK(is_key IN (0,1)),
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL,
+    UNIQUE(type_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS ontology_objects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type_id INTEGER NOT NULL REFERENCES ontology_object_types(id),
+    key_hash TEXT NOT NULL,
+    props TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL,
+    UNIQUE(type_id, key_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_ontology_objects_type ON ontology_objects (type_id, id);
+
+CREATE TABLE IF NOT EXISTS ontology_link_types (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    api_name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    display_name TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    source_type_id INTEGER NOT NULL REFERENCES ontology_object_types(id),
+    target_type_id INTEGER NOT NULL REFERENCES ontology_object_types(id),
+    cardinality TEXT NOT NULL CHECK(cardinality IN (
+        'one_to_one','one_to_many','many_to_one','many_to_many'
+    )),
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ontology_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    link_type_id INTEGER NOT NULL REFERENCES ontology_link_types(id),
+    from_object_id INTEGER NOT NULL REFERENCES ontology_objects(id),
+    to_object_id INTEGER NOT NULL REFERENCES ontology_objects(id),
+    props TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL,
+    UNIQUE(link_type_id, from_object_id, to_object_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ontology_links_from ON ontology_links (link_type_id, from_object_id);
+CREATE INDEX IF NOT EXISTS idx_ontology_links_to ON ontology_links (to_object_id, link_type_id);
 """
 
 

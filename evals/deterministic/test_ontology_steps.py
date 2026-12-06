@@ -1,9 +1,9 @@
 """ontology_step events: emitted by the tool, projected by ops, drawn by the map.
 
 The recorded fixture evals/fixtures/trajectories/ontology-run.jsonl holds three
-Q&A runs (complete, failed, interrupted) in the shape the ontology tools write;
-the live-emission tests replay the SSE fixture captured from the local Auto
-Ontology deployment. No network anywhere.
+Q&A runs (complete, failed, interrupted) in the shape the ontology tools write:
+the local pipeline's three phases, each a start/end pair, plus one cypher record.
+No network anywhere.
 """
 
 from __future__ import annotations
@@ -16,11 +16,12 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-from ontology_fakes import FakeOntologyClient, load_fixture
 from scripted import script, text, tool_call
 
 from byo.app import Agent
+from byo.loop.types import Response, TextBlock, Usage
 from byo.ontology.service import OntologyService
+from byo.ontology.store import OntologyStore, PropertySpec
 from byo.ops import map as map_ops
 from byo.ops import observability
 from byo.ops import ontology as ontology_ops
@@ -28,6 +29,10 @@ from byo.ops.highlight import cues, final_states
 from byo.ops.show_trajectory import render, summary
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "trajectories" / "ontology-run.jsonl"
+QUESTION = "How many buying groups are there?"
+CYPHER = "MATCH (bg:BuyingGroup) RETURN count(bg) AS buying_group_count"
+WRITER_QUERY = "MATCH (bg:BuyingGroup) RETURN count(*) AS buying_group_count"
+PROSE = "There are 2 buying groups."
 
 
 def write_fixture(settings) -> None:
@@ -35,55 +40,92 @@ def write_fixture(settings) -> None:
     shutil.copy(FIXTURE, settings.trajectories_dir / "2026-11-18.jsonl")
 
 
-def make_service(sink=None, chat=None) -> OntologyService:
+class FakeAdapter:
+    """Replies once to the writer and once to the summariser; no model, no network."""
+
+    def __init__(self, replies=None):
+        self.replies = list(replies or [WRITER_QUERY, PROSE])
+        self.requests = []
+
+    def complete(self, request):
+        self.requests.append(request)
+        if not self.replies:
+            raise AssertionError("more adapter calls than replies")
+        return Response(
+            blocks=(TextBlock(self.replies.pop(0)),),
+            stop_reason="end_turn",
+            usage=Usage(),
+            model=request.model,
+        )
+
+
+def make_store(conn) -> OntologyStore:
+    store = OntologyStore(conn)
+    store.create_object_type(
+        "BuyingGroup",
+        display_name="Buying Group",
+        description="A group of people",
+        properties=(PropertySpec("name", "string", is_key=True),),
+    )
+    store.create_object("BuyingGroup", {"name": "Alpha"})
+    store.create_object("BuyingGroup", {"name": "Beta"})
+    return store
+
+
+def make_service(conn, sink=None, adapter=None) -> OntologyService:
     return OntologyService(
-        FakeOntologyClient(chat=load_fixture("ask-buying-groups") if chat is None else chat),
+        store=make_store(conn),
+        adapter=adapter if adapter is not None else FakeAdapter(),
+        model="test-model",
         step_sink=sink,
+        clock=lambda: 100.0,
     )
 
 
 # ---- emission --------------------------------------------------------
 
 
-def test_ask_emits_one_ontology_step_event_per_pipeline_event():
+def test_ask_emits_start_end_and_cypher_records_per_phase(conn):
     emitted: list[dict] = []
-    service = make_service(sink=emitted.append)
-    service.ask("How many buying groups are there?")
+    service = make_service(conn, sink=emitted.append)
+    service.ask(QUESTION)
     phases = [event["phase"] for event in emitted]
-    assert phases == ["start", "end", "sql", "start", "end"]
-    start, end, sql = emitted[0], emitted[1], emitted[2]
-    assert start["node"] == "react_sql_agent"
-    assert start["label"] == "Searching the data and writing SQL"
-    assert start["question"] == "How many buying groups are there?"
-    assert end["thought"] == "Submitting the final query."
+    assert phases == ["start", "end", "cypher", "start", "end", "start", "end"]
+    start, end, cypher = emitted[0], emitted[1], emitted[2]
+    assert start["node"] == "cypher"
+    assert start["label"] == "Writing Cypher"
+    assert start["question"] == QUESTION
+    assert end["thought"] == "Wrote a read-only query against the local vocabulary."
     assert isinstance(end["duration_ms"], int) and end["duration_ms"] >= 0
-    assert sql["sql"] == "SELECT COUNT(*) AS buying_group_count FROM sales.buyinggroups"
-    assert sql["node"] == "react_sql_agent"
-    assert emitted[-1]["node"] == "format_and_respond"
+    assert cypher["cypher"] == WRITER_QUERY
+    assert cypher["node"] == "cypher"
+    assert emitted[-2]["node"] == "answer"
+    assert emitted[-1]["label"] == "Summarising the answer"
 
 
-def test_ask_without_a_sink_still_answers():
-    answer = make_service().ask("How many buying groups are there?")
-    assert answer.answer
+def test_ask_without_a_sink_still_answers(conn):
+    answer = make_service(conn).ask(QUESTION)
+    assert answer.answer == PROSE
+    assert answer.cypher == WRITER_QUERY
 
 
-def test_a_failing_sink_never_loses_the_answer():
+def test_a_failing_sink_never_loses_the_answer(conn):
     def broken(event):
         raise OSError("disk full")
 
-    answer = make_service(sink=broken).ask("How many buying groups are there?")
+    answer = make_service(conn, sink=broken).ask(QUESTION)
     assert answer.answer
 
 
-def test_agent_records_ontology_steps_inside_the_turn(settings):
+def test_agent_records_ontology_steps_inside_the_turn(settings, conn):
     agent = Agent(
         settings,
         adapter=script(
-            tool_call("ontology_ask", {"question": "How many buying groups are there?"}),
+            tool_call("ontology_ask", {"question": QUESTION}),
             text("There are 2 buying groups."),
         ),
         memory=None,
-        ontology_service=make_service(),
+        ontology_service=make_service(conn),
     )
     agent.respond("how many buying groups?")
     events = agent.trajectory.events
@@ -99,32 +141,28 @@ def test_agent_records_ontology_steps_inside_the_turn(settings):
     agent.close()
 
 
-def test_agent_records_steps_read_back_from_the_file(settings):
+def test_agent_records_steps_read_back_from_the_file(settings, conn):
     agent = Agent(
         settings,
         adapter=script(
-            tool_call("ontology_ask", {"question": "How many buying groups are there?"}),
+            tool_call("ontology_ask", {"question": QUESTION}),
             text("There are 2 buying groups."),
         ),
         memory=None,
-        ontology_service=make_service(),
+        ontology_service=make_service(conn),
     )
     agent.respond("how many buying groups?")
     agent.close()
     events, skipped = observability.read_events(settings.home)
     assert skipped == 0
     steps = [event for event in events if event.get("type") == "ontology_step"]
-    assert len(steps) == 5
+    # three phases, one start/end pair each, plus one cypher record
+    assert len(steps) == 7
 
 
-def test_terms_calls_emit_no_step_events(settings):
-    service = OntologyService(
-        FakeOntologyClient(
-            terms=load_fixture("terms-buying"), search=load_fixture("global-search-buying")
-        ),
-        step_sink=pytest.fail,
-    )
-    assert service.terms("buying").terms
+def test_terms_calls_emit_no_step_events(conn):
+    service = OntologyService(make_store(conn), step_sink=pytest.fail)
+    assert service.terms("buying").object_types
 
 
 # ---- the ops read model ----------------------------------------------
@@ -137,7 +175,7 @@ def test_runs_projection_groups_steps_by_qa(settings):
     assert [run["question"] for run in runs] == [
         "List the buying groups.",
         "Which buying groups were archived last year?",
-        "How many buying groups are there?",
+        QUESTION,
     ]
     complete = runs[2]
     assert complete["state"] == "complete"
@@ -145,12 +183,13 @@ def test_runs_projection_groups_steps_by_qa(settings):
     assert complete["turn_id"] == "t_onto000001"
     steps = complete["steps"]
     assert [step["label"] for step in steps] == [
-        "Searching the data and writing SQL",
-        "Formatting response",
+        "Writing Cypher",
+        "Exploring the graph",
+        "Summarising the answer",
     ]
-    assert steps[0]["thought"] == "Submitting the final query."
+    assert steps[0]["thought"] == "Count the BuyingGroup nodes the ontology defines."
     assert steps[0]["duration_ms"] == 18500
-    assert steps[0]["sql"] == "SELECT COUNT(*) AS buying_group_count FROM sales.buyinggroups"
+    assert steps[0]["cypher"] == CYPHER
     assert steps[1]["duration_ms"] == 2200
     assert complete["duration_ms"] == 21000
     failed = runs[1]
@@ -158,7 +197,7 @@ def test_runs_projection_groups_steps_by_qa(settings):
     assert failed["ok"] is False
     interrupted = runs[0]
     assert interrupted["state"] == "unfinished"
-    assert interrupted["steps"][0]["label"] == "Searching the data and writing SQL"
+    assert interrupted["steps"][0]["label"] == "Writing Cypher"
 
 
 def test_runs_projection_on_an_empty_home(settings):
@@ -180,8 +219,8 @@ def test_projection_survives_steps_without_a_tool_call(settings):
             "type": "ontology_step",
             "turn_id": "t_orphan",
             "phase": "start",
-            "node": "react_sql_agent",
-            "label": "Searching the data and writing SQL",
+            "node": "cypher",
+            "label": "Writing Cypher",
             "question": "orphan?",
             "ts": "2026-11-18T10:00:00.000+08:00",
         }
@@ -200,19 +239,20 @@ def test_projection_survives_steps_without_a_tool_call(settings):
 def test_show_trajectory_renders_ontology_steps(settings, capsys):
     write_fixture(settings)
     count = render(FIXTURE)
-    assert count == 23
+    assert count == 25
     out = capsys.readouterr().out
-    assert "ontology · Searching the data and writing SQL · start" in out
-    assert "ontology · Searching the data and writing SQL · done" in out
+    assert "ontology · Writing Cypher · start" in out
+    assert "ontology · Writing Cypher · done" in out
+    assert "ontology · Cypher submitted · MATCH (bg:BuyingGroup)" in out
 
 
 def test_summary_line_for_each_phase():
-    base = {"type": "ontology_step", "node": "react_sql_agent", "label": "Writing SQL"}
-    assert summary({**base, "phase": "start"}) == "ontology · Writing SQL · start"
+    base = {"type": "ontology_step", "node": "cypher", "label": "Writing Cypher"}
+    assert summary({**base, "phase": "start"}) == "ontology · Writing Cypher · start"
     done = summary({**base, "phase": "end", "duration_ms": 18500})
-    assert done == "ontology · Writing SQL · done · 18500 ms"
-    sql = summary({**base, "phase": "sql", "sql": "SELECT 1"})
-    assert sql.startswith("ontology · SQL submitted · SELECT 1")
+    assert done == "ontology · Writing Cypher · done · 18500 ms"
+    cypher = summary({**base, "phase": "cypher", "cypher": WRITER_QUERY})
+    assert cypher.startswith("ontology · Cypher submitted · MATCH (bg:BuyingGroup)")
 
 
 def test_observability_steps_ignore_ontology_step_records(settings):
@@ -261,21 +301,26 @@ def test_cues_light_ontology_on_step_events():
             "type": "ontology_step",
             "turn_id": "t1",
             "phase": "start",
-            "node": "react_sql_agent",
-            "label": "Writing SQL",
+            "node": "cypher",
+            "label": "Writing Cypher",
             "ts": "2026-11-18T10:00:01Z",
         },
         {
             "type": "ontology_step",
             "turn_id": "t1",
             "phase": "end",
-            "node": "react_sql_agent",
-            "label": "Writing SQL",
+            "node": "cypher",
+            "label": "Writing Cypher",
             "duration_ms": 10,
             "ts": "2026-11-18T10:00:02Z",
         },
-        {"type": "turn_end", "turn_id": "t1", "reply": "ok", "iterations": 1,
-         "ts": "2026-11-18T10:00:03Z"},
+        {
+            "type": "turn_end",
+            "turn_id": "t1",
+            "reply": "ok",
+            "iterations": 1,
+            "ts": "2026-11-18T10:00:03Z",
+        },
     ]
     lit = [cue for cue in cues(events) if "ontology" in cue["states"]]
     assert [cue["states"]["ontology"] for cue in lit] == ["live", "done"]
@@ -288,8 +333,13 @@ def test_cues_light_ontology_on_step_events():
 def test_final_states_leave_ontology_idle_when_never_called():
     events = [
         {"type": "turn_start", "turn_id": "t1", "source": "cli", "ts": "2026-11-18T10:00:00Z"},
-        {"type": "turn_end", "turn_id": "t1", "reply": "ok", "iterations": 1,
-         "ts": "2026-11-18T10:00:01Z"},
+        {
+            "type": "turn_end",
+            "turn_id": "t1",
+            "reply": "ok",
+            "iterations": 1,
+            "ts": "2026-11-18T10:00:01Z",
+        },
     ]
     assert final_states(events)["ontology"] == "idle"
 
@@ -320,7 +370,7 @@ def test_dashboard_serves_the_ontology_view_payload(server):
     status, payload = get(server, "/api/ontology?window=all")
     assert status == 200
     assert len(payload["runs"]) == 3
-    assert payload["runs"][-1]["steps"][0]["sql"].startswith("SELECT COUNT(*)")
+    assert payload["runs"][-1]["steps"][0]["cypher"].startswith("MATCH (bg:BuyingGroup)")
 
 
 def test_dashboard_ontology_rejects_a_bad_window(server):
@@ -336,8 +386,9 @@ def test_shell_links_the_ontology_view():
     assert 'data-view="ontology"' in shell
     assert "/static/js/ontology.js" in shell
     assert shell.index("ontology.js") < shell.index("main.js")
-    script = (static / "js" / "ontology.js").read_text(encoding="utf-8")
-    assert "ontologyView" in script
+    script_text = (static / "js" / "ontology.js").read_text(encoding="utf-8")
+    assert "ontologyView" in script_text
+    assert "step.cypher" in script_text
     main = (static / "js" / "main.js").read_text(encoding="utf-8")
     assert "/api/ontology" in main
     map_js = (static / "js" / "map.js").read_text(encoding="utf-8")

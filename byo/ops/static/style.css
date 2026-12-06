@@ -330,7 +330,7 @@ h1 {
   background: var(--byo-accent-brand); color: var(--byo-ink-on-accent);
   box-shadow: var(--byo-shadow-row);
 }
-.onto-step.has-sql .onto-step-label::after { content: " · SQL"; font-family: var(--byo-font-mono); font-size: var(--byo-text-3); }
+.onto-step.has-cypher .onto-step-label::after { content: " · Cypher"; font-family: var(--byo-font-mono); font-size: var(--byo-text-3); }
 .onto-step-label { font-weight: 700; }
 .onto-step-meta { color: inherit; opacity: 0.75; font: var(--byo-text-3) var(--byo-font-mono); }
 .onto-link { align-self: center; width: 18px; border-top: var(--byo-contour-w) solid var(--byo-ink); }
@@ -849,4 +849,126 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
   display: inline-block; min-width: 28px; margin-right: 6px;
   text-transform: uppercase; letter-spacing: var(--byo-track-wide);
   color: var(--byo-ink-soft);
+}
+
+/* --- ontology browser: the Types and Instances tabs ------------------------------
+   Both tabs read the local store over GET-only endpoints: one flat table per
+   concern, a pager, and a detail card. Nothing here edits, so no control carries
+   the primary (accent) weight; the active tab is the only filled control. */
+.onto-view { display: flex; flex-direction: column; gap: var(--byo-space-2); }
+.onto-tabs {
+  display: inline-flex; align-self: flex-start; overflow: hidden;
+  border: var(--byo-contour-w) solid var(--byo-ink); border-radius: var(--byo-radius);
+  background: var(--byo-panel-raised);
+}
+.onto-tab {
+  border: 0; border-right: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: 0; box-shadow: none; padding: 5px var(--byo-space-3);
+  font: 700 var(--byo-text-2) var(--byo-font-body); color: var(--byo-ink-soft);
+  background: transparent;
+}
+.onto-tab:last-child { border-right: 0; }
+.onto-tab:hover { box-shadow: none; transform: none; color: var(--byo-ink); }
+.onto-tab:active { box-shadow: none; transform: none; }
+.onto-tab.is-active { background: var(--byo-ink); color: var(--byo-panel); }
+.onto-panel { display: flex; flex-direction: column; gap: var(--byo-space-2); min-width: 0; }
+.onto-scroll {
+  overflow-x: auto; border: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: var(--byo-radius); background: var(--byo-panel);
+}
+.onto-table { min-width: 560px; }
+.onto-table th {
+  font: var(--byo-text-3) var(--byo-font-mono); text-transform: uppercase;
+  letter-spacing: var(--byo-track-wide); color: var(--byo-ink-soft);
+  background: var(--byo-field);
+}
+.onto-table tbody tr:hover { background: var(--byo-field); }
+.onto-btn-link {
+  border: 0; padding: 0; background: none; box-shadow: none; border-radius: 0;
+  font: inherit; color: var(--byo-ink); text-align: left; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer;
+}
+.onto-btn-link:hover { box-shadow: none; transform: none; color: var(--byo-accent-live); }
+.onto-btn-link:active { box-shadow: none; transform: none; }
+.onto-prop, .onto-lt {
+  display: inline-flex; align-items: baseline; gap: 2px;
+  margin-right: var(--byo-space-1); white-space: nowrap;
+}
+.onto-key {
+  display: inline-block; padding: 0 3px; border: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: 2px; font: var(--byo-text-3) var(--byo-font-mono);
+  text-transform: uppercase; letter-spacing: 0.04em; color: var(--byo-ink);
+}
+.onto-dir { color: var(--byo-ink-soft); font: var(--byo-text-3) var(--byo-font-mono); }
+.onto-count { text-align: right; font-variant-numeric: tabular-nums; }
+.onto-subhead {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--byo-space-3); margin-top: var(--byo-space-2);
+}
+.onto-subhead h3 {
+  margin: 0; font: 900 var(--byo-text-1) var(--byo-font-display);
+  text-transform: uppercase; letter-spacing: var(--byo-track-wide);
+}
+.onto-filters {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--byo-space-2);
+  padding: var(--byo-space-2); border: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: var(--byo-radius); background: var(--byo-panel-raised);
+}
+.onto-field {
+  display: flex; flex-direction: column; gap: 2px;
+  font: var(--byo-text-3) var(--byo-font-mono); color: var(--byo-ink-soft);
+  text-transform: uppercase; letter-spacing: var(--byo-track-wide);
+}
+.onto-field select, .onto-field input {
+  font: var(--byo-text-2) var(--byo-font-body); color: var(--byo-ink);
+  background: var(--byo-panel); border: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: var(--byo-radius); padding: 5px 8px; min-width: 160px;
+}
+.onto-field input { min-width: 220px; }
+.onto-field select:focus-visible, .onto-field input:focus-visible {
+  outline: var(--byo-contour-w-strong) solid var(--byo-accent-live); outline-offset: 1px;
+}
+.onto-search-btn, .onto-pager button, .onto-close {
+  padding: 5px var(--byo-space-2); font: 700 var(--byo-text-2) var(--byo-font-body);
+  box-shadow: none;
+}
+.onto-search-btn:hover, .onto-pager button:hover, .onto-close:hover {
+  box-shadow: var(--byo-shadow-row); transform: none;
+}
+.onto-search-btn:active, .onto-pager button:active, .onto-close:active {
+  box-shadow: var(--byo-shadow-press); transform: translate(1px, 1px);
+}
+.onto-pager {
+  display: flex; align-items: baseline; justify-content: flex-end;
+  gap: var(--byo-space-2); margin-top: var(--byo-space-2);
+}
+.onto-pager .meta { margin-right: auto; }
+.onto-detail { min-width: 0; }
+.onto-detail-card { display: flex; flex-direction: column; gap: var(--byo-space-2); }
+.onto-detail-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--byo-space-2);
+}
+.onto-detail-head h3 { margin: 0; }
+.onto-detail-card h4 {
+  margin: var(--byo-space-2) 0 0; font: var(--byo-text-3) var(--byo-font-mono);
+  text-transform: uppercase; letter-spacing: var(--byo-track-wide);
+  color: var(--byo-ink-soft);
+}
+.onto-props { background: var(--byo-panel); }
+.onto-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+
+@media (max-width: 900px) {
+  .onto-filters { flex-direction: column; align-items: stretch; }
+  .onto-field input, .onto-field select { min-width: 0; width: 100%; }
+  .onto-table { min-width: 0; }
+  .onto-table th, .onto-table td { padding: 5px 6px; }
+  .onto-pager { justify-content: space-between; }
+}
+@media (max-width: 420px) {
+  .onto-tabs { width: 100%; }
+  .onto-tab { flex: 1; text-align: center; padding: 5px var(--byo-space-1); }
+  .onto-table { min-width: 460px; }
+  .onto-pager .meta { margin-right: 0; }
+  .onto-pager { flex-wrap: wrap; }
 }

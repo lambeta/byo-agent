@@ -43,7 +43,7 @@ def build_registry(
         for tool in web_search.make_tools(settings, web_search_service):
             registry.register(tool)
     if getattr(settings, "ontology_enabled", True):
-        service = ontology_service or default_ontology_service(settings)
+        service = ontology_service or default_ontology_service(settings, conn)
         for tool in ontology.make_tools(settings, service):
             registry.register(tool)
     if memory is not None:
@@ -62,15 +62,25 @@ def build_registry(
     return registry
 
 
-def default_ontology_service(settings):
-    from byo.ontology.client import HttpOntologyClient
-    from byo.ontology.service import OntologyService
+def default_ontology_service(settings, conn):
+    """The local service: store over ``conn``, model adapter from the settings.
 
+    The adapter is optional. An offline environment without the vendor SDK still
+    gets a working vocabulary and a deterministic ``agent failed`` for ask, so
+    importing the tool set never depends on a network client being installed.
+    """
+    from byo.loop.adapters import build_adapter
+    from byo.ontology.service import OntologyService
+    from byo.ontology.store import OntologyStore
+
+    try:
+        adapter = build_adapter(settings)
+    except ImportError:
+        adapter = None
     return OntologyService(
-        HttpOntologyClient(
-            base_url=settings.ontology_base_url,
-            timeout=settings.ontology_timeout_seconds,
-        )
+        store=OntologyStore(conn),
+        adapter=adapter,
+        model=settings.model,
     )
 
 

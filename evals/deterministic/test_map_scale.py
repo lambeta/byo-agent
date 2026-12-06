@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import date
 
 from byo.ops import map as map_ops
 from byo.ops.turn_detail import detail
@@ -88,7 +89,7 @@ def write(settings, turns=200, steps=20):
                 "ts": stamp.replace(":00.000", ":59.100"),
             }
         )
-    (settings.trajectories_dir / "2026-11-18.jsonl").write_text(
+    (settings.trajectories_dir / f"{date.today().isoformat()}.jsonl").write_text(
         "".join(json.dumps(event) + "\n" for event in records), encoding="utf-8"
     )
 

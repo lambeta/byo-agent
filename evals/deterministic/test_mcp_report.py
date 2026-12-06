@@ -170,6 +170,9 @@ def test_chat_startup_prints_the_report(monkeypatch, tmp_path, capsys):
     finally:
         agent.close()
     out = capsys.readouterr().out
-    assert "mcp · mineru" in out and "— connected" in out
-    assert "mcp · notes" in out and "— unavailable" in out
-    assert "database file locked" in out
+    # Rich wraps the report to the terminal width; unwrap before matching so the
+    # assertion does not depend on the width of the pytest capture terminal.
+    flat = " ".join(out.split())
+    assert "mcp · mineru" in flat and "— connected" in flat
+    assert "mcp · notes" in flat and "— unavailable" in flat
+    assert "database file locked" in flat

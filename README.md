@@ -38,11 +38,14 @@ context, the loop and tools, the reply, the memory stores, the trajectory and sp
 part when its step actually starts and keeps it lit for as long as the step runs — a two-second
 model call is a two-second light, not a pulse — and every round and tool call stays countable. From
 the browser or the terminal, the map is a projection of the recorded turn, never a re-enactment. Click a node to open its view —
-the Tools node opens the Tools view (the seventeen tools the model can call, plus what recent calls produced), the
+the Tools node opens the Tools view (the tools the model can call, plus what recent calls produced), the
 Ontology node lights while an ontology question runs and opens the Ontology view, the
 memory nodes open the Memory view (the gate's calls, facts, episodes, consolidation); click a loop or reply
 (or a turn in the list) to read one turn's summary, one-axis timeline, hotspots and raw record. Evals and release stay command-line tools and are deliberately not on the
 map.
+
+The **Ontology** view also has a read-only browser for the local store: see
+[Ontology browser](#ontology-browser).
 
 <p align="center">
   <img src="docs/media/overview.gif" alt="The dashboard Overview during one turn: the memory gate decides, a query_weather tool call for 成都 runs, a Chinese reply streams, and the timeline and spend register the turn" width="1200">
@@ -71,21 +74,47 @@ untrusted excerpts: the reply cites every URL it relies on and says when they di
 When the Tavily free quota is exhausted (HTTP 432), the tool falls back once to the DeepSeek
 Search API — paid, opt-in via `BYO_WEB_SEARCH_DEEPSEEK_API_KEY`, off by default.
 
-Ontology is two more tools over the local [Auto Ontology](https://github.com/NVIDIA/auto-ontology)
-deployment's REST API (default `http://localhost:3001`, no credential). `ontology_ask` asks a
-natural-language question about the connected business data: the deployment resolves it against
-its semantic layer, writes and runs SQL, and the tool returns the answer with the SQL and a
-summary of the reasoning steps. One question routinely takes tens of seconds, so the timeout
-defaults to 300 s. `ontology_terms` looks up governed terms, columns and tables by name, with
-descriptions and database paths. Both are read-only and honest when the service is down: the
-tool says so instead of inventing an answer. Disable them with `BYO_ONTOLOGY_ENABLED=false`;
-`BYO_ONTOLOGY_BASE_URL` and `BYO_ONTOLOGY_TIMEOUT_S` are the other two settings.
+Ontology is six tools over a local store in the agent home — there is no service to run.
+`ontology_ask` asks a natural-language question: one model call turns it into a read-only
+subset-Cypher query, the query runs against the home's SQLite store, and the tool returns the
+answer with the Cypher it ran and a summary of the steps. `ontology_terms` lists the object and
+link types the local store defines, with each one's name, description and graph label.
 
-Every `ontology_ask` call also appends the deployment's reasoning pipeline to the trajectory as
-`ontology_step` events — one start and end per pipeline node with the node's thought and timing,
-plus the SQL it submitted. The dashboard's **Ontology** view projects those events: each question
-with its steps on a line, and clicking a step opens its name, duration, thought and SQL. Like
-every view, it is a projection of the record, never a re-enactment.
+The generated Cypher is checked as read-only: `CREATE`, `MERGE`, `DELETE`, `SET`, `REMOVE`,
+`DETACH`, `DROP` and `CALL` are rejected, a `RETURN` is required, and a result is capped at 500
+rows. Writes never go through Cypher; they are the manage tools' job.
+
+The read tools are read-only and honest when they cannot answer: no configured model, a failed
+model call, an undeclared type or property, or a query that is too broad each come back as the
+category, never as an invented answer.
+
+Every step of an `ontology_ask` call appends one `ontology_step` event to the trajectory,
+including the Cypher line. The dashboard's **Ontology** view projects those events: each question
+with its steps on a line, and clicking a step opens its name, duration and detail.
+
+Disable the tools with `BYO_ONTOLOGY_ENABLED=false`. Object and link types and their instances
+are created in chat from scratch, and `byo ontology export --output PATH` dumps the local store
+as `byo-ontology/1` JSON.
+
+### Ontology browser
+
+The **Ontology** view has three tabs. **Runs** projects the recorded `ontology_step` events into
+questions and their pipelines. **Types** lists every object type with its properties (keys marked),
+object count and the link types that touch it; clicking a type opens its property table, per-link
+counts and first page of objects. **Instances** filters by type, searches property text, pages
+through objects and opens one object's properties with its incoming and outgoing links. All of it is
+a read-only projection of the local store (`~/.byo/state.db` by default): nothing in the browser can
+import, edit or delete.
+
+| Endpoint | Answers |
+| --- | --- |
+| `GET /api/ontology/types` | every object type with properties, object count and link types |
+| `GET /api/ontology/types/{api_name}` | one type, its first 50 objects and the count per touching link type |
+| `GET /api/ontology/objects?type=&page=&page_size=&q=` | one page of objects; `page_size` defaults to 50 and is capped at 200 |
+| `GET /api/ontology/objects/{object_id}` | one object with its incoming and outgoing links |
+
+The four are `GET`-only: any other method answers `405`, and an unknown type or object answers `404`
+with `{"error": "<message>"}`.
 
 ## MCP servers (MinerU first)
 

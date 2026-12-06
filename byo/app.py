@@ -94,7 +94,7 @@ class Agent:
         elif getattr(self.settings, "ontology_enabled", True):
             from byo.tools import default_ontology_service
 
-            self._ontology_service = default_ontology_service(self.settings)
+            self._ontology_service = default_ontology_service(self.settings, self.conn)
         else:
             self._ontology_service = None
         self.workspace_root = resolve_workspace(workspace)
@@ -138,7 +138,11 @@ class Agent:
             self._ontology_service.set_step_sink(self._record_ontology_step)
 
     def _record_ontology_step(self, event: dict) -> None:
-        self.trajectory.record("ontology_step", **event)
+        # Phases are additive: the local pipeline may grow a node the view does not
+        # draw yet, and an unknown phase must stay a record rather than a crash.
+        if not isinstance(event, dict):
+            return
+        self.trajectory.record("ontology_step", **dict(event))
 
     # Turn/session binding: a turn owns the Session it started in. A new chat may be
     # created while it runs; the local session keeps its history and chat_log rows in

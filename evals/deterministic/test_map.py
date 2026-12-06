@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date
 
 from byo.ops import map as map_ops
 
 
 def write(settings, events):
     settings.trajectories_dir.mkdir(parents=True, exist_ok=True)
-    path = settings.trajectories_dir / "2026-11-18.jsonl"
+    path = settings.trajectories_dir / f"{date.today().isoformat()}.jsonl"
     path.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
 
 
