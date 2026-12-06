@@ -26,11 +26,17 @@ Codes: `bad_request` (400), `not_found` (404), `method_not_allowed` (405), `too_
 | `GET /api/session?action=state` | thread list and current thread | `{ sessions, current }` |
 | `GET /api/memory?action=list` | facts and episodes | `{ facts, episodes, counts, mirror_path }` |
 | `POST /api/memory` | `{"action":"add"\|"edit"\|"forget", "id"?, "subject"?, "content"?}` | `{ ok, facts }` |
-| `GET /api/settings` | provider, model, whether a key is set | `{ provider, model, has_key, home }` |
-| `POST /api/settings` | `{"provider"?, "model"?, "api_key"?}` | `{ ok, settings }` — the key is never returned |
+| `GET /api/settings` | provider, model, whether a key is set, and why a live reload failed | `{ provider, model, has_key, home, dotenv_path, reload_error, env_override }` |
+| `POST /api/settings` | `{"provider"?, "model"?, "api_key"?}`; provider must be `anthropic` or `openai`, model must be non-empty | `{ ok, settings }` — the key is never returned |
 | `GET /api/health` | liveness | `{ ok: true, version }` |
 | `POST /api/chat` | one turn, no streaming (scripts) | `{ turn_id, reply }` |
 | `POST /api/chat/stream` | one turn, streamed as SSE | `text/event-stream` |
+
+Every read of `/api/settings` (and every `/api/data` that embeds it) re-reads `<home>/.env` over the
+process environment, so a hand edit shows up on the next refresh without a restart. `env_override`
+lists the settings keys the process environment pins over the file, and `reload_error` carries the
+message when a saved value cannot be loaded (the last good settings stay in force). A successful save
+applies to the next message immediately.
 
 ## Turn card payload
 

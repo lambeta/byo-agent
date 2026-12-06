@@ -25,7 +25,12 @@ Grammar corners made explicit here:
   paths longer than four nodes / three relationships are refused;
 * labels, relationship types and properties resolve case-insensitively and the
   plan carries the declared spelling;
-* ``IS [NOT] NULL`` is accepted on ``var.prop`` as well as on a bare ``var``.
+* ``IS [NOT] NULL`` is accepted on ``var.prop`` as well as on a bare ``var``;
+* ``RETURN DISTINCT`` dedupes the projected rows and is a top-level modifier
+  only: it does not change which rows match, and ``COUNT(*)`` grouping is
+  unaffected;
+* ``COUNT(DISTINCT var)`` and ``COUNT(DISTINCT var.prop)`` count distinct
+  non-null values inside each aggregation group; ``COUNT(*)`` is unchanged.
 """
 
 from __future__ import annotations
@@ -68,7 +73,6 @@ _REFUSED = {
     "LOAD": "LOAD",
     "OPTIONAL": "OPTIONAL",
     "EXISTS": "subqueries",
-    "DISTINCT": "DISTINCT",
     "HAVING": "HAVING",
     "EXPLAIN": "EXPLAIN",
     "PROFILE": "PROFILE",
@@ -257,6 +261,7 @@ class Projection:
     alias: str | None = None
     offset: int = 0
     prop_offset: int | None = None
+    distinct: bool = False  # only meaningful for kind == "count"
 
 
 @dataclass(frozen=True)
@@ -319,6 +324,7 @@ class Plan:
     order: tuple[OrderItem, ...]
     limit: int = DEFAULT_LIMIT
     skip: int = DEFAULT_SKIP
+    distinct: bool = False
 
 
 @dataclass(frozen=True)
@@ -498,6 +504,12 @@ class _Parser:
         if token.kind != "ident":
             return False
         word = token.text.upper()
+        if word == "DISTINCT":
+            raise QueryError(
+                "unsupported",
+                "DISTINCT is only supported directly after RETURN",
+                token.offset,
+            )
         construct = _REFUSED.get(word)
         if construct is None:
             return False
@@ -560,6 +572,10 @@ class _Parser:
             if not self._refuse(tail):
                 raise QueryError("syntax", "RETURN is required", tail.offset)
         self._next()
+        distinct = False
+        if self._at_word("DISTINCT"):
+            self._next()
+            distinct = True
         projection = self._parse_projection()
         order: tuple[OrderItem, ...] = ()
         if self._at_word("ORDER"):
@@ -610,6 +626,7 @@ class _Parser:
             order=order,
             limit=limit,
             skip=skip,
+            distinct=distinct,
         )
 
     def _parse_count(self, keyword: str) -> int:
@@ -901,8 +918,7 @@ class _Parser:
             word = token.text.upper()
             if word in ("TRUE", "FALSE", "NULL"):
                 return Operand("literal", value=self._parse_literal(), offset=token.offset)
-            if word in _REFUSED:
-                self._refuse(token)
+            self._refuse(token)
             name = self._next().text
             if self._at_punct("."):
                 self._next()
@@ -1023,8 +1039,44 @@ class _Parser:
         if upper == "COUNT" and self._at_punct("("):
             self._next()
             inner = self._peek()
+            if inner.kind == "ident" and inner.text.upper() == "DISTINCT":
+                self._next()
+                value = self._peek()
+                if value.kind == "punct" and value.text == "*":
+                    raise QueryError(
+                        "syntax",
+                        "COUNT(DISTINCT *) is not supported; name a variable or property",
+                        value.offset,
+                    )
+                if value.kind != "ident":
+                    self._unexpected(value, "a variable after COUNT(DISTINCT")
+                var_token = self._next()
+                prop: str | None = None
+                prop_offset: int | None = None
+                if self._at_punct("."):
+                    self._next()
+                    prop_token = self._expect_ident("a property name")
+                    prop = prop_token.text
+                    prop_offset = prop_token.offset
+                close = self._peek()
+                if close.kind != "punct" or close.text != ")":
+                    self._unexpected(close, "')'")
+                self._next()
+                return Projection(
+                    kind="count",
+                    var=var_token.text,
+                    prop=prop,
+                    alias=self._parse_alias(),
+                    offset=name_token.offset,
+                    prop_offset=prop_offset,
+                    distinct=True,
+                )
             if inner.kind != "punct" or inner.text != "*":
-                raise QueryError("unsupported", "only COUNT(*) is supported", inner.offset)
+                raise QueryError(
+                    "unsupported",
+                    "only COUNT(*) or COUNT(DISTINCT <variable>) is supported",
+                    inner.offset,
+                )
             self._next()
             close = self._peek()
             if close.kind != "punct" or close.text != ")":
@@ -1179,6 +1231,30 @@ class _Parser:
                         alias=item.alias,
                         offset=item.offset,
                         prop_offset=item.prop_offset,
+                    )
+                )
+            elif item.kind == "count":
+                if item.var is None:
+                    validated.append(item)
+                    continue
+                if item.var not in vars_by_name:
+                    raise QueryError("syntax", f"unknown variable '{item.var}'", item.offset)
+                canonical = None
+                if item.prop is not None:
+                    canonical = self._canonical_property(
+                        vars_by_name[item.var],
+                        item.prop,
+                        item.prop_offset if item.prop_offset is not None else item.offset,
+                    )
+                validated.append(
+                    Projection(
+                        kind="count",
+                        var=item.var,
+                        prop=canonical,
+                        alias=item.alias,
+                        offset=item.offset,
+                        prop_offset=item.prop_offset,
+                        distinct=item.distinct,
                     )
                 )
             else:
@@ -1527,6 +1603,11 @@ class _Executor:
             return self._label(bound[item.var or ""])
         if item.kind == "prop":
             return _lookup_prop(bound[item.var or ""].props, item.prop or "")
+        if item.kind == "count" and item.distinct and item.var is not None:
+            # The per-row value COUNT(DISTINCT x) accumulates before counting it.
+            if item.prop is not None:
+                return _lookup_prop(bound[item.var].props, item.prop)
+            return self._label(bound[item.var])
         raise TypeError("COUNT(*) has no per-row value")
 
     def _order_index(self, item: OrderItem, expanded: list[Projection]) -> int | None:
@@ -1564,7 +1645,9 @@ class _Executor:
         expanded = self._expanded_projection()
         columns = tuple(_header(item) for item in expanded)
         has_count = any(item.kind == "count" for item in plan.projection)
-        needs_all = bool(plan.order) or has_count
+        # DISTINCT needs every matching row: stopping at the window size would
+        # count duplicates against the window and could drop later unique rows.
+        needs_all = bool(plan.order) or has_count or plan.distinct
         target = plan.skip + plan.limit
         if plan.limit == MAX_ROWS:
             target += 1
@@ -1590,6 +1673,8 @@ class _Executor:
                 )
                 for binding in matched
             ]
+        if plan.distinct:
+            rows = _dedupe_rows(rows)
         if plan.order:
             self._sort(rows, expanded, has_count)
         total = len(rows)
@@ -1605,19 +1690,37 @@ class _Executor:
         self, expanded: list[Projection], matched: list[dict[str, _ObjectRow]]
     ) -> list[tuple[tuple[Any, ...], Any]]:
         positions = [index for index, item in enumerate(expanded) if item.kind != "count"]
+        distinct_indexes = [
+            index
+            for index, item in enumerate(expanded)
+            if item.kind == "count" and item.distinct
+        ]
         groups: dict[tuple[Any, ...], int] = {}
+        # Per-group values for each COUNT(DISTINCT ...) item; kept only when the
+        # projection asks for one, so COUNT(*) grouping keeps its old fast path.
+        distinct_values: dict[tuple[Any, ...], dict[int, list[Any]]] = {}
         for binding in matched:
             key = tuple(self._project_value(expanded[index], binding) for index in positions)
             groups[key] = groups.get(key, 0) + 1
+            if distinct_indexes:
+                bucket = distinct_values.setdefault(
+                    key, {index: [] for index in distinct_indexes}
+                )
+                for index in distinct_indexes:
+                    bucket[index].append(self._project_value(expanded[index], binding))
         if not positions:
             groups.setdefault((), 0)
         rows: list[tuple[tuple[Any, ...], Any]] = []
         for key, count in groups.items():
+            bucket = distinct_values.get(key, {})
             values: list[Any] = []
             position = 0
-            for item in expanded:
+            for index, item in enumerate(expanded):
                 if item.kind == "count":
-                    values.append(count)
+                    if item.distinct:
+                        values.append(_distinct_count(bucket.get(index, [])))
+                    else:
+                        values.append(count)
                 else:
                     values.append(key[position])
                     position += 1
@@ -1661,6 +1764,48 @@ def _comparable(left: Any, right: Any) -> bool:
     return isinstance(left, str) and isinstance(right, str)
 
 
+def _distinct_count(values: list[Any]) -> int:
+    """The number of distinct non-null values in one aggregation group.
+
+    Cypher's ``COUNT(DISTINCT x)`` ignores nulls, so a missing property or an
+    explicit null contributes nothing. Property values may be unhashable JSON
+    values (a list or map), so the set fast path falls back to equality.
+    """
+    try:
+        return len({value for value in values if value is not None})
+    except TypeError:
+        unique: list[Any] = []
+        for value in values:
+            if value is not None and value not in unique:
+                unique.append(value)
+        return len(unique)
+
+
+def _dedupe_rows(
+    rows: list[tuple[tuple[Any, ...], Any]],
+) -> list[tuple[tuple[Any, ...], Any]]:
+    """Drop rows whose projected values repeat, keeping the first occurrence.
+
+    ``RETURN DISTINCT`` is a top-level modifier: only the returned values decide
+    uniqueness, so the pattern bindings and the ``COUNT(*)`` grouping are left
+    alone.
+    """
+    unique: list[tuple[tuple[Any, ...], Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+    for row in rows:
+        values = row[0]
+        try:
+            repeated = values in seen
+            if not repeated:
+                seen.add(values)
+        except TypeError:
+            # A property value may be an unhashable JSON value (a list or map).
+            repeated = any(values == existing[0] for existing in unique)
+        if not repeated:
+            unique.append(row)
+    return unique
+
+
 def _sort_key(value: Any) -> tuple[int, int, Any]:
     if value is None:
         return (1, 0, "")
@@ -1682,6 +1827,11 @@ def _header(item: Projection) -> str:
         return item.var or ""
     if item.kind == "prop":
         return f"{item.var}.{item.prop}"
+    if item.distinct:
+        target = item.var or ""
+        if item.prop is not None:
+            target += f".{item.prop}"
+        return f"count(distinct {target})"
     return "count(*)"
 
 
@@ -1704,7 +1854,9 @@ def explain(plan: Plan) -> str:
     parts = ["MATCH " + _render_pattern(plan)]
     if plan.where is not None:
         parts.append("WHERE " + _render_where(plan.where))
-    parts.append("RETURN " + ", ".join(_render_projection(item) for item in plan.projection))
+    modifier = "DISTINCT " if plan.distinct else ""
+    projected = ", ".join(_render_projection(item) for item in plan.projection)
+    parts.append("RETURN " + modifier + projected)
     if plan.order:
         parts.append("ORDER BY " + ", ".join(_render_order(item) for item in plan.order))
     parts.append(f"LIMIT {plan.limit}")
@@ -1749,6 +1901,11 @@ def _render_projection(item: Projection) -> str:
         rendered = item.var or ""
     elif item.kind == "prop":
         rendered = f"{item.var}.{item.prop}"
+    elif item.distinct:
+        target = item.var or ""
+        if item.prop is not None:
+            target += f".{item.prop}"
+        rendered = f"COUNT(DISTINCT {target})"
     else:
         rendered = "COUNT(*)"
     if item.alias is not None:

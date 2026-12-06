@@ -169,7 +169,7 @@ class FakeAnthropicClient:
         return FakeStream()
 
 
-def openai_chunk(content=None, calls=(), usage=None):
+def openai_chunk(content=None, calls=(), usage=None, finish_reason=None):
     delta = SimpleNamespace(
         content=content,
         tool_calls=[
@@ -183,10 +183,12 @@ def openai_chunk(content=None, calls=(), usage=None):
             for call in calls
         ],
     )
-    return SimpleNamespace(choices=[SimpleNamespace(delta=delta)], usage=usage)
+    return SimpleNamespace(
+        choices=[SimpleNamespace(delta=delta, finish_reason=finish_reason)], usage=usage
+    )
 
 
-def openai_completion(content=None, calls=(), usage=(5, 7)):
+def openai_completion(content=None, calls=(), usage=(5, 7), finish_reason="stop"):
     message = SimpleNamespace(
         content=content,
         tool_calls=[
@@ -198,7 +200,7 @@ def openai_completion(content=None, calls=(), usage=(5, 7)):
         ],
     )
     return SimpleNamespace(
-        choices=[SimpleNamespace(message=message)],
+        choices=[SimpleNamespace(message=message, finish_reason=finish_reason)],
         usage=SimpleNamespace(prompt_tokens=usage[0], completion_tokens=usage[1]),
     )
 
@@ -342,6 +344,25 @@ def test_openai_complete_maps_text_content():
     response = OpenAIAdapter(client=client).complete(request())
     assert response.text() == "plain text"
     assert response.stop_reason == "end_turn"
+
+
+def test_openai_complete_maps_length_to_max_tokens():
+    # A reasoning model can spend the whole budget on thinking; the partial text
+    # must carry the truncation reason so the caller does not compile a fragment.
+    client = FakeOpenAIClient(
+        completion=openai_completion(content="```cypher\n", finish_reason="length")
+    )
+    response = OpenAIAdapter(client=client).complete(request())
+    assert response.stop_reason == "max_tokens"
+
+
+def test_openai_stream_maps_length_to_max_tokens():
+    chunks = [
+        openai_chunk(content="```cypher\n"),
+        openai_chunk(finish_reason="length"),
+    ]
+    response = OpenAIAdapter(client=FakeOpenAIClient(chunks=chunks)).stream(request())
+    assert response.stop_reason == "max_tokens"
 
 
 def test_openai_complete_normalizes_sdk_errors():

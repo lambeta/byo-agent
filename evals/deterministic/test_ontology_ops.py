@@ -171,3 +171,32 @@ def test_the_projection_reads_writes_from_a_recorded_file(settings):
     assert payload["skipped_lines"] == 0
     assert len(payload["runs"]) == 1
     assert payload["runs"][0]["question"] == QUESTION
+
+
+def test_a_refused_cypher_record_keeps_its_error_on_the_step():
+    events = ask_events()
+    events[3] = event(
+        "ontology_step",
+        "02",
+        phase="cypher",
+        node="cypher",
+        ok=False,
+        cypher="MATCH (x:Missing) RETURN x",
+        error={
+            "category": "unsupported query",
+            "message": "unknown type 'Missing' at offset 9",
+        },
+    )
+    run = ontology_ops.runs(events)[0]
+    step = next(item for item in run["steps"] if item["node"] == "cypher")
+    assert step["ok"] is False
+    assert step["error"] == {
+        "category": "unsupported query",
+        "message": "unknown type 'Missing' at offset 9",
+    }
+    assert step["cypher"] == "MATCH (x:Missing) RETURN x"
+
+
+def test_a_successful_step_keeps_its_old_shape():
+    run = ontology_ops.runs(ask_events())[0]
+    assert set(run["steps"][0]) == {"node", "label", "thought", "duration_ms", "cypher"}

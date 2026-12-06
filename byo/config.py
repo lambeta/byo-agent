@@ -26,6 +26,11 @@ class ConfigError(RuntimeError):
     """A configuration problem a person can fix, with the fix in the message."""
 
 
+def read_dotenv(path: Path) -> dict[str, str]:
+    """The keys and values a person put in one .env file; missing is empty."""
+    return _dotenv_values(path)
+
+
 def _dotenv_values(path: Path) -> dict[str, str]:
     """Parse KEY=VALUE lines. Uses python-dotenv when it is importable, else the
     12-line parser below, so a checkout with zero extra installs still runs."""
@@ -121,6 +126,9 @@ class Settings:
     grep_enabled: bool = True
     find_enabled: bool = True
     mcp_servers: tuple = ()
+    # The process environment this snapshot was built with, kept so a running
+    # dashboard can re-read .env without losing an override set at startup.
+    env: dict[str, str] = field(default_factory=dict)
 
     @property
     def dotenv_path(self) -> Path:
@@ -249,6 +257,7 @@ def load_settings(
         grep_enabled=_bool(merged, "BYO_GREP_ENABLED", True),
         find_enabled=_bool(merged, "BYO_FIND_ENABLED", True),
         mcp_servers=tuple(mcp_servers),
+        env=env,
     )
 
 

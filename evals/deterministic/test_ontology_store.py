@@ -359,8 +359,8 @@ def test_duplicate_link_conflict(store):
     ("cardinality", "second_outgoing", "second_incoming"),
     [
         ("one_to_one", "conflict", "conflict"),
-        ("one_to_many", "conflict", "ok"),
-        ("many_to_one", "ok", "conflict"),
+        ("one_to_many", "ok", "conflict"),
+        ("many_to_one", "conflict", "ok"),
         ("many_to_many", "ok", "ok"),
     ],
 )

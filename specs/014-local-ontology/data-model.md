@@ -70,7 +70,7 @@ Unique: `(type_id, key_hash)`. Index: `(type_id, id)`.
 
 Unique: `(link_type_id, from_object_id, to_object_id)`. Indexes: `(link_type_id, from_object_id)` for forward traversal, `(to_object_id, link_type_id)` for reverse traversal.
 
-Cardinality is read as *(max targets per source, max sources per target)*: `one_to_one` = (1, 1), `one_to_many` = (1, many), `many_to_one` = (many, 1), `many_to_many` = (many, many). A create that would exceed the declared maximum is refused with a conflict that names the existing link.
+Cardinality is read as *(max targets per source, max sources per target)*: `one_to_one` = (1, 1), `one_to_many` = (many, 1), `many_to_one` = (1, many), `many_to_many` = (many, many). Labels are read from the source end to the target end, matching openKMS and Fabric (`one_to_many` means one source to many targets). A create that would exceed the declared maximum is refused with a conflict that names the existing link.
 
 ## Identity
 

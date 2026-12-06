@@ -10,6 +10,7 @@ server model to serve nine routes a person only uses locally.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import threading
 from datetime import datetime
@@ -18,7 +19,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from byo.app import Agent
-from byo.config import Settings, load_settings, missing_key_message
+from byo.config import (
+    PROVIDERS,
+    ConfigError,
+    Settings,
+    load_settings,
+    missing_key_message,
+    read_dotenv,
+)
+from byo.loop.adapters import build_adapter
 from byo.memory import curation
 from byo.memory.semantic.store import FactStore
 from byo.ops import attachments as attach_mod
@@ -239,12 +248,62 @@ class Dashboard:
             model=self.settings.effective_model(),
         )
 
+    def _reload_settings(self) -> str | None:
+        """Re-read .env with the startup environment and update the one Settings object.
+
+        Tool closures, Session, Memory, Trajectory and WebSearchService all hold this
+        same object, so it is mutated in place: replacing it would leave every one of
+        them reading the old values. A bad file is reported, never fatal, and leaves
+        the last good snapshot in place.
+        """
+        try:
+            fresh = load_settings(env=dict(self.settings.env), home=self.settings.home)
+        except ConfigError as exc:
+            return str(exc)
+        before = (self.settings.provider, self.settings.api_key, self.settings.base_url)
+        previous_model = self.settings.effective_model()
+        for item in dataclasses.fields(Settings):
+            setattr(self.settings, item.name, getattr(fresh, item.name))
+        provider_changed = before != (
+            self.settings.provider,
+            self.settings.api_key,
+            self.settings.base_url,
+        )
+        model_changed = previous_model != self.settings.effective_model()
+        if not provider_changed and not model_changed:
+            return None
+        service = getattr(self.agent, "_ontology_service", None)
+        if provider_changed and getattr(self.agent, "adapter_is_default", False):
+            adapter = build_adapter(self.settings)
+            self.agent.adapter = adapter
+            if self.agent.memory is not None:
+                self.agent.memory.adapter = adapter
+            if service is not None:
+                service.reconfigure(adapter, self.settings.effective_model())
+        elif model_changed and service is not None:
+            # The model name is sent with each request, so no rebuild is needed.
+            service.reconfigure(self.agent.adapter, self.settings.effective_model())
+        return None
+
     def settings_payload(self) -> dict:
+        reload_error = self._reload_settings()
+        dotenv = read_dotenv(self.settings.dotenv_path)
+        env_override = [
+            key
+            for key in ("BYO_PROVIDER", "BYO_MODEL", "BYO_API_KEY")
+            if (self.settings.env.get(key) or "")
+            and self.settings.env[key] != dotenv.get(key)
+        ]
         return {
             "provider": self.settings.provider,
             "model": self.settings.effective_model(),
             "has_key": bool(self.settings.api_key),
             "home": str(self.settings.home),
+            "dotenv_path": str(self.settings.dotenv_path),
+            "reload_error": reload_error,
+            # Keys the process environment pins over .env: editing .env alone
+            # cannot change those until the dashboard restarts without them.
+            "env_override": env_override,
         }
 
     def new_session(self) -> dict:
@@ -498,9 +557,15 @@ class Dashboard:
     def save_settings(self, payload: dict) -> dict:
         updates = {}
         if payload.get("provider"):
-            updates["BYO_PROVIDER"] = str(payload["provider"])
+            provider = str(payload["provider"]).strip().lower()
+            if provider not in PROVIDERS:
+                raise ValueError(f"provider must be one of {', '.join(PROVIDERS)}")
+            updates["BYO_PROVIDER"] = provider
         if payload.get("model"):
-            updates["BYO_MODEL"] = str(payload["model"])
+            model = str(payload["model"]).strip()
+            if not model:
+                raise ValueError("model must not be empty")
+            updates["BYO_MODEL"] = model
         if payload.get("api_key"):
             updates["BYO_API_KEY"] = str(payload["api_key"])
         if updates:
@@ -510,6 +575,7 @@ class Dashboard:
             kept = [line for line in existing if line.split("=")[0].strip() not in updates]
             kept += [f"{key}={value}" for key, value in updates.items()]
             path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        self._reload_settings()
         return {"ok": True, "settings": self.settings_payload()}
 
 

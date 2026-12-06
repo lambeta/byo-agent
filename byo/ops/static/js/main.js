@@ -6,7 +6,7 @@ const VIEW_HEADS = {
   overview: ['Overview', 'The runtime map, live.'],
   tools: ['Tools', 'What the agent can call, and what its calls produced.'],
   connections: ['Connections', 'Configured MCP servers and what the startup report recorded.'],
-  ontology: ['Ontology', 'Each ontology question\'s reasoning pipeline, step by step.'],
+  ontology: ['Ontology', 'Object types, link types and the questions that built them.'],
   memory: ['Memory', 'Facts and episodes the agent kept.'],
   observe: ['Observability', 'Turns, timing and spend.'],
   settings: ['Settings', 'Provider, model and key.'],
@@ -627,10 +627,47 @@ function paintAttachChips() {
     navCollapse.innerHTML = collapsed ? '&#8250;' : '&#8249;';
   });
 
+  // Chat maximize: the dock takes the whole window. The state is never saved:
+  // a reload starts with the normal rail | main | dock layout.
+  const dockMax = document.getElementById('dock-max');
+  function setDockMax(on, focusInput) {
+    body.classList.toggle('dock-max', on);
+    if (dockMax) {
+      const label = on ? 'Restore chat' : 'Maximize chat';
+      dockMax.setAttribute('aria-pressed', on ? 'true' : 'false');
+      dockMax.setAttribute('aria-label', label);
+      dockMax.setAttribute('title', label);
+      dockMax.textContent = on ? '⤡' : '⤢';
+    }
+    if (!on && focusInput) {
+      const input = document.getElementById('chat-input');
+      if (input) input.focus();
+    }
+  }
+  if (dockMax) {
+    dockMax.addEventListener('click', function () {
+      const maximizing = !body.classList.contains('dock-max');
+      setDockMax(maximizing, !maximizing);
+    });
+  }
+  // Capture phase: when the chat is maximized, Escape restores it before the
+  // Ontology graph can clear its own selection.
+  window.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || !body.classList.contains('dock-max')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDockMax(false, true);
+  }, true);
+
   const dockClose = document.getElementById('dock-close');
-  dockClose.addEventListener('click', function () { body.classList.add('dock-closed'); });
+  dockClose.addEventListener('click', function () {
+    // Never leave dock-closed and dock-max stacked: unmaximize, then collapse.
+    if (body.classList.contains('dock-max')) setDockMax(false, false);
+    body.classList.add('dock-closed');
+  });
   document.getElementById('dock-reopen').addEventListener('click', function () {
     body.classList.remove('dock-closed');
+    setDockMax(false, false);
     const input = document.getElementById('chat-input');
     if (input) input.focus();
   });

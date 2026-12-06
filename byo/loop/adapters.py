@@ -207,7 +207,28 @@ class OpenAIAdapter:
         return params
 
     @staticmethod
-    def _response(message: Any, usage: Any, model: str) -> Response:
+    def _stop_reason(finish_reason: str | None, has_tool_calls: bool) -> str:
+        """Map the vendor's ``finish_reason`` onto the loop's stop vocabulary.
+
+        ``length`` is the one that carries meaning for callers: the reply ended
+        because the output budget ran out, so the text is a partial answer. A
+        ``stop`` (or a missing reason) is a normal turn end, and anything else is
+        passed through unchanged so a new vendor value is visible, not hidden.
+        """
+        if has_tool_calls:
+            return "tool_use"
+        if finish_reason == "length":
+            return "max_tokens"
+        if finish_reason == "content_filter":
+            return "refused"
+        if finish_reason in (None, "", "stop"):
+            return "end_turn"
+        return finish_reason
+
+    @staticmethod
+    def _response(
+        message: Any, usage: Any, model: str, finish_reason: str | None = None
+    ) -> Response:
         blocks: list[TextBlock | ToolCallBlock] = []
         if getattr(message, "content", None):
             blocks.append(TextBlock(str(message.content)))
@@ -217,10 +238,9 @@ class OpenAIAdapter:
             except json.JSONDecodeError as exc:
                 raise BadResponse(f"tool arguments were not JSON: {exc}") from exc
             blocks.append(ToolCallBlock(call.id, call.function.name, args))
-        stop = (
-            "tool_use"
-            if blocks and any(isinstance(b, ToolCallBlock) for b in blocks)
-            else "end_turn"
+        stop = OpenAIAdapter._stop_reason(
+            finish_reason,
+            any(isinstance(b, ToolCallBlock) for b in blocks),
         )
         return Response(
             tuple(blocks),
@@ -238,12 +258,18 @@ class OpenAIAdapter:
         except Exception as exc:
             raise _normalize(exc) from exc
         choice = completion.choices[0]
-        return self._response(choice.message, getattr(completion, "usage", None), request.model)
+        return self._response(
+            choice.message,
+            getattr(completion, "usage", None),
+            request.model,
+            getattr(choice, "finish_reason", None),
+        )
 
     def stream(self, request: Request, on_delta: Handler | None = None) -> Response:
         text: list[str] = []
         calls: dict[int, dict[str, str]] = {}
         usage = None
+        finish_reason: str | None = None
         try:
             chunks = self._client.chat.completions.create(stream=True, **self._params(request))
             for chunk in chunks:
@@ -251,7 +277,13 @@ class OpenAIAdapter:
                 usage = getattr(chunk, "usage", None) or usage
                 if not chunk.choices:
                     continue
-                delta = chunk.choices[0].delta
+                choice = chunk.choices[0]
+                # The final content chunk carries the reason; keep the last
+                # non-empty one because keep-alive frames repeat None.
+                reason = getattr(choice, "finish_reason", None)
+                if reason:
+                    finish_reason = reason
+                delta = choice.delta
                 if getattr(delta, "content", None):
                     text.append(delta.content)
                     if on_delta:
@@ -279,7 +311,7 @@ class OpenAIAdapter:
             blocks.append(ToolCallBlock(slot["id"] or f"call_{index}", slot["name"], args))
         return Response(
             tuple(blocks),
-            "tool_use" if calls else "end_turn",
+            self._stop_reason(finish_reason, bool(calls)),
             Usage(
                 int(getattr(usage, "prompt_tokens", 0) or 0),
                 int(getattr(usage, "completion_tokens", 0) or 0),

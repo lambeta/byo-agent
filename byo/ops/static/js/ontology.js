@@ -5,9 +5,10 @@
 // thought and the Cypher it ran. The view is a projection: nothing here is a second
 // source of truth and a run that never finished says so.
 //
-// Two more read-only tabs browse the local store: Types lists each object type
-// with its properties and link types, Instances searches and pages objects and
-// opens one object's properties and links. Nothing here writes.
+// Three more read-only tabs browse the local store: Graph draws object types as
+// nodes and link types as arrows, Types lists each object type with its properties
+// and link types, Instances searches and pages objects and opens one object's
+// properties and links. Nothing here writes.
 
 function ontoStateChip(run) {
   if (run.state === 'complete') return '<span class="chip ok">complete</span>';
@@ -77,7 +78,7 @@ function ontoRunCard(run, index) {
 
 // -- tabs ------------------------------------------------------------------
 
-let ontoTab = 'runs';
+let ontoTab = 'graph';
 let ontoRunsData = null;
 let ontoTypesCache = null;
 let ontoInstanceState = { type: '', q: '', page: 1, page_size: 50 };
@@ -85,8 +86,22 @@ let ontoInstanceData = null;
 let ontoTypeDetail = null;
 let ontoTypeObjects = null;
 
+// Graph view state: the deterministic layout is computed once per data load;
+// zoom/pan are view-only, and the selection survives a tab switch.
+const ONTO_GRAPH_W = 1200;
+const ONTO_GRAPH_H = 800;
+const ONTO_GRAPH_ITERATIONS = 160;
+let ontoGraphModelCache = null;
+let ontoGraphLayoutCache = null;
+let ontoGraphSelected = null;
+let ontoGraphZoom = 1;
+let ontoGraphPan = { x: 0, y: 0 };
+let ontoGraphDrag = null;
+let ontoGraphSuppressClick = false;
+
 function ontoTabsHtml() {
-  const tabs = [['runs', 'Runs'], ['types', 'Types'], ['instances', 'Instances']];
+  const tabs = [['graph', 'Graph'], ['types', 'Types'],
+    ['instances', 'Instances'], ['runs', 'Runs']];
   return '<div class="onto-tabs" role="tablist" aria-label="Ontology views">' +
     tabs.map(function (item) {
       const active = item[0] === ontoTab;
@@ -112,6 +127,12 @@ function ontoRunsHtml() {
 }
 
 function ontoPanelHtml() {
+  if (ontoTab === 'graph') {
+    return '<div class="section-head"><h2>Graph</h2><span class="meta">' +
+      'object types connected by link types</span></div>' +
+      '<div id="onto-graph-body"><p class="empty">Loading graph…</p></div>' +
+      '<div id="onto-type-detail" class="onto-detail"></div>';
+  }
   if (ontoTab === 'types') {
     return '<div class="section-head"><h2>Types</h2><span class="meta">object types, ' +
       'properties and link types</span></div>' +
@@ -143,7 +164,7 @@ function ontologyView(data) {
 }
 
 function ontoShowTab(name) {
-  if (['runs', 'types', 'instances'].indexOf(name) < 0 || name === ontoTab) return;
+  if (['graph', 'types', 'instances', 'runs'].indexOf(name) < 0 || name === ontoTab) return;
   ontoTab = name;
   document.querySelectorAll('.onto-tab').forEach(function (button) {
     const active = button.getAttribute('data-tab') === name;
@@ -157,6 +178,11 @@ function ontoShowTab(name) {
 }
 
 function ontoHydrate() {
+  if (ontoTab === 'graph') {
+    if (ontoTypesCache) ontoRenderGraph();
+    else ontoLoadGraph();
+    return;
+  }
   if (ontoTab === 'types') {
     if (ontoTypesCache) ontoRenderTypes();
     else ontoLoadTypes();
@@ -184,6 +210,562 @@ function ontoFail(id, error) {
   const message = error && error.message ? error.message : String(error);
   body.innerHTML = '<p class="empty">Could not load the ontology: ' + esc(message) + '</p>';
 }
+
+// -- Graph tab -------------------------------------------------------------
+
+function ontoLoadGraph() {
+  const body = document.getElementById('onto-graph-body');
+  if (!body) return;
+  body.innerHTML = '<p class="empty">Loading graph…</p>';
+  API.get('/api/ontology/types').then(function (data) {
+    ontoTypesCache = data || { types: [] };
+    ontoRenderGraph();
+  }).catch(function (error) {
+    ontoFail('onto-graph-body', error);
+  });
+}
+
+// One link type is one edge. The API repeats it on both endpoint types, so the
+// first occurrence wins; the endpoint pair is rebuilt from the viewing type's
+// direction. Different link types between the same pair stay separate edges.
+function ontoGraphModel(types) {
+  const list = (types || []).slice().sort(function (a, b) {
+    return String(a.api_name || '').toLowerCase()
+      .localeCompare(String(b.api_name || '').toLowerCase());
+  });
+  const nodes = list.map(function (type) {
+    return {
+      id: type.api_name,
+      label: type.display_name || type.api_name,
+      count: type.object_count || 0,
+      props: (type.properties || []).map(function (property) { return property.name; }),
+      raw: type,
+    };
+  });
+  const seen = {};
+  const edges = [];
+  list.forEach(function (type) {
+    (type.link_types || []).forEach(function (entry) {
+      const apiName = entry && entry.api_name;
+      if (!apiName || seen[apiName]) return;
+      seen[apiName] = true;
+      const out = entry.direction === 'out';
+      edges.push({
+        id: 'edge-' + apiName,
+        apiName: apiName,
+        from: out ? type.api_name : entry.other,
+        to: out ? entry.other : type.api_name,
+        // The backend owns this value; when it is absent we keep the edge bare
+        // instead of guessing a default that would mislabel the relationship.
+        cardinality: entry.cardinality || '',
+      });
+    });
+  });
+  return { nodes: nodes, edges: edges };
+}
+
+function ontoGraphShortLabel(text, limit) {
+  const value = String(text || '');
+  return value.length > limit ? value.slice(0, limit - 1) + '…' : value;
+}
+
+function ontoGraphNum(value) {
+  return String(Math.round(value * 100) / 100);
+}
+
+// Compact form of the backend's cardinality enum; anything unrecognised is
+// shown verbatim so a new enum value never silently becomes a wrong diagram.
+function ontoGraphCardinalityCode(value) {
+  const key = String(value == null ? '' : value).trim();
+  const codes = {
+    one_to_one: '1 : 1',
+    one_to_many: '1 : N',
+    many_to_one: 'N : 1',
+    many_to_many: 'N : N',
+  };
+  return Object.prototype.hasOwnProperty.call(codes, key) ? codes[key] : key;
+}
+
+// Deterministic layout: a golden-angle spiral seeds the nodes, then a fixed
+// number of repulsion/spring/collision passes settle them. No randomness and no
+// animation loop, so the same payload always paints the same picture.
+function ontoGraphComputeLayout(model) {
+  const nodes = model.nodes.map(function (node) {
+    const label = ontoGraphShortLabel(node.label, 26);
+    const width = Math.round(Math.max(104, Math.min(240, label.length * 7.8 + 28)));
+    return {
+      id: node.id, label: label, fullLabel: node.label, count: node.count,
+      props: node.props, raw: node.raw, w: width, h: 48, x: 0, y: 0,
+    };
+  });
+  const count = nodes.length;
+  if (!count) return nodes;
+  const byId = {};
+  const indexById = {};
+  nodes.forEach(function (node, index) {
+    byId[node.id] = node;
+    indexById[node.id] = index;
+  });
+  const edges = model.edges.filter(function (edge) {
+    return byId[edge.from] && byId[edge.to];
+  });
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  nodes.forEach(function (node, index) {
+    if (count === 1) {
+      node.x = ONTO_GRAPH_W / 2;
+      node.y = ONTO_GRAPH_H / 2;
+      return;
+    }
+    const angle = index * golden;
+    const radius = 48 + Math.sqrt((index + 0.5) / count) * 300;
+    node.x = ONTO_GRAPH_W / 2 + Math.cos(angle) * radius;
+    node.y = ONTO_GRAPH_H / 2 + Math.sin(angle) * radius * 0.8;
+  });
+  const vx = new Array(count).fill(0);
+  const vy = new Array(count).fill(0);
+  for (let step = 0; step < ONTO_GRAPH_ITERATIONS; step += 1) {
+    const fx = new Array(count).fill(0);
+    const fy = new Array(count).fill(0);
+    for (let i = 0; i < count; i += 1) {
+      for (let j = i + 1; j < count; j += 1) {
+        const a = nodes[i];
+        const b = nodes[j];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 0.01) {
+          dx = 0.01;
+          dy = 0.01;
+          dist = 0.014;
+        }
+        const ux = dx / dist;
+        const uy = dy / dist;
+        if (dist < 430) {
+          const push = Math.min(3.2, 13000 / (dist * dist));
+          fx[i] -= ux * push;
+          fy[i] -= uy * push;
+          fx[j] += ux * push;
+          fy[j] += uy * push;
+        }
+        const reach = (Math.sqrt(a.w * a.w + a.h * a.h) +
+          Math.sqrt(b.w * b.w + b.h * b.h)) / 2 + 14;
+        if (dist < reach) {
+          const push = (reach - dist) * 0.5;
+          fx[i] -= ux * push;
+          fy[i] -= uy * push;
+          fx[j] += ux * push;
+          fy[j] += uy * push;
+        }
+      }
+    }
+    edges.forEach(function (edge) {
+      const from = byId[edge.from];
+      const to = byId[edge.to];
+      if (from === to) return;
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const pull = (dist - 250) * 0.008;
+      const ux = dx / dist;
+      const uy = dy / dist;
+      const i = indexById[from.id];
+      const j = indexById[to.id];
+      fx[i] += ux * pull;
+      fy[i] += uy * pull;
+      fx[j] -= ux * pull;
+      fy[j] -= uy * pull;
+    });
+    nodes.forEach(function (node, index) {
+      fx[index] += (ONTO_GRAPH_W / 2 - node.x) * 0.0012;
+      fy[index] += (ONTO_GRAPH_H / 2 - node.y) * 0.0012;
+      vx[index] = (vx[index] + fx[index]) * 0.78;
+      vy[index] = (vy[index] + fy[index]) * 0.78;
+      node.x += vx[index];
+      node.y += vy[index];
+      const halfW = node.w / 2 + 20;
+      const halfH = node.h / 2 + 20;
+      node.x = Math.min(ONTO_GRAPH_W - halfW, Math.max(halfW, node.x));
+      node.y = Math.min(ONTO_GRAPH_H - halfH, Math.max(halfH, node.y));
+    });
+  }
+  // The settled cloud is often smaller than the viewBox; scale positions (not
+  // boxes) once so a handful of types fill the frame without touching.
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  nodes.forEach(function (node) {
+    minX = Math.min(minX, node.x - node.w / 2);
+    maxX = Math.max(maxX, node.x + node.w / 2);
+    minY = Math.min(minY, node.y - node.h / 2);
+    maxY = Math.max(maxY, node.y + node.h / 2);
+  });
+  const fit = Math.max(1, Math.min(1.5,
+    (ONTO_GRAPH_W - 120) / Math.max(1, maxX - minX),
+    (ONTO_GRAPH_H - 120) / Math.max(1, maxY - minY)));
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  nodes.forEach(function (node) {
+    node.x = ONTO_GRAPH_W / 2 + (node.x - centerX) * fit;
+    node.y = ONTO_GRAPH_H / 2 + (node.y - centerY) * fit;
+  });
+  return nodes;
+}
+
+// The rectangle point where a line aimed at (targetX, targetY) leaves the node.
+function ontoGraphClampPoint(node, targetX, targetY) {
+  const dx = targetX - node.x;
+  const dy = targetY - node.y;
+  if (!dx && !dy) return { x: node.x, y: node.y };
+  const halfW = node.w / 2;
+  const halfH = node.h / 2;
+  const scaleX = dx ? halfW / Math.abs(dx) : Infinity;
+  const scaleY = dy ? halfH / Math.abs(dy) : Infinity;
+  const scale = Math.min(scaleX, scaleY);
+  return { x: node.x + dx * scale, y: node.y + dy * scale };
+}
+
+// Edges sharing an endpoint pair get an index so their curves can sit side by
+// side; self loops stack above the node.
+function ontoGraphEdgeGroups(edges) {
+  const groups = {};
+  edges.forEach(function (edge) {
+    const key = [edge.from, edge.to].sort().join('\u0000');
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(edge);
+  });
+  const positions = {};
+  Object.keys(groups).forEach(function (key) {
+    groups[key].forEach(function (edge, index) {
+      positions[edge.id] = { index: index, count: groups[key].length };
+    });
+  });
+  return positions;
+}
+
+function ontoGraphEdgeHtml(edge, byId, position) {
+  const from = byId[edge.from];
+  const to = byId[edge.to];
+  if (!from || !to) return '';
+  let path = '';
+  let labelX = 0;
+  let labelY = 0;
+  if (from === to) {
+    const top = from.y - from.h / 2;
+    const lift = 74 + position.index * 34;
+    const side = from.w / 2 + 28 + position.index * 22;
+    const spread = Math.min(34, from.w / 3);
+    const startX = from.x - spread;
+    const endX = from.x + spread;
+    path = 'M ' + ontoGraphNum(startX) + ' ' + ontoGraphNum(top) +
+      ' C ' + ontoGraphNum(from.x - side) + ' ' + ontoGraphNum(top - lift) +
+      ' ' + ontoGraphNum(from.x + side) + ' ' + ontoGraphNum(top - lift) +
+      ' ' + ontoGraphNum(endX) + ' ' + ontoGraphNum(top);
+    labelX = from.x;
+    labelY = top - lift * 0.72;
+  } else {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    const offset = position.count > 1
+      ? (position.index - (position.count - 1) / 2) * 36 : 0;
+    const midX = (from.x + to.x) / 2 - (dy / dist) * offset * 1.8;
+    const midY = (from.y + to.y) / 2 + (dx / dist) * offset * 1.8;
+    const start = ontoGraphClampPoint(from, midX, midY);
+    const end = ontoGraphClampPoint(to, midX, midY);
+    path = 'M ' + ontoGraphNum(start.x) + ' ' + ontoGraphNum(start.y) +
+      ' Q ' + ontoGraphNum(midX) + ' ' + ontoGraphNum(midY) +
+      ' ' + ontoGraphNum(end.x) + ' ' + ontoGraphNum(end.y);
+    labelX = 0.25 * start.x + 0.5 * midX + 0.25 * end.x;
+    labelY = 0.25 * start.y + 0.5 * midY + 0.25 * end.y - 4;
+  }
+  const cardinality = edge.cardinality || '';
+  const code = ontoGraphCardinalityCode(cardinality);
+  const tooltip = edge.apiName + (cardinality ?
+    ' · ' + cardinality + (code && code !== cardinality ? ' (' + code + ')' : '') : '');
+  return '<g class="onto-graph-edge" data-edge="' + esc(edge.apiName) +
+    '" data-from="' + esc(edge.from) + '" data-to="' + esc(edge.to) + '">' +
+    '<title>' + esc(tooltip) + '</title>' +
+    '<path class="onto-graph-edge-line" d="' + path +
+    '" marker-end="url(#onto-graph-arrow)"/>' +
+    '<text class="onto-graph-edge-label" x="' + ontoGraphNum(labelX) +
+    '" y="' + ontoGraphNum(labelY) + '">' + esc(edge.apiName) + '</text>' +
+    (code ? '<text class="onto-graph-cardinality" x="' + ontoGraphNum(labelX) +
+      '" y="' + ontoGraphNum(labelY + 13) + '">' + esc(code) + '</text>' : '') +
+    '</g>';
+}
+
+function ontoGraphNodeHtml(node) {
+  const description = (node.raw && node.raw.description) || '';
+  const tooltip = [node.fullLabel, description,
+    'properties: ' + (node.props.length ? node.props.join(', ') : 'none')]
+    .filter(function (part) { return part; }).join(' · ');
+  return '<g class="onto-graph-node" data-node="' + esc(node.id) +
+    '" tabindex="0" role="button" aria-label="' +
+    esc(node.fullLabel + ', ' + node.count + ' instances') + '">' +
+    '<title>' + esc(tooltip) + '</title>' +
+    '<rect class="onto-graph-box" x="' + ontoGraphNum(node.x - node.w / 2) +
+    '" y="' + ontoGraphNum(node.y - node.h / 2) +
+    '" width="' + node.w + '" height="' + node.h + '" rx="4"/>' +
+    '<text class="onto-graph-label" x="' + ontoGraphNum(node.x) +
+    '" y="' + ontoGraphNum(node.y - 2) + '">' + esc(node.label) + '</text>' +
+    '<text class="onto-graph-count" x="' + ontoGraphNum(node.x) +
+    '" y="' + ontoGraphNum(node.y + 15) + '">' +
+    esc(node.count) + ' instances</text></g>';
+}
+
+function ontoGraphSvgInner(model) {
+  const nodes = ontoGraphLayoutCache || [];
+  const byId = {};
+  nodes.forEach(function (node) { byId[node.id] = node; });
+  const positions = ontoGraphEdgeGroups(model.edges);
+  const edgeMarkup = model.edges.map(function (edge) {
+    return ontoGraphEdgeHtml(edge, byId,
+      positions[edge.id] || { index: 0, count: 1 });
+  }).join('');
+  const nodeMarkup = nodes.map(ontoGraphNodeHtml).join('');
+  return '<defs><marker id="onto-graph-arrow" viewBox="0 0 10 10" refX="9" refY="5"' +
+    ' markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+    '<path class="onto-graph-arrow" d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>' +
+    '<g class="onto-graph-world" transform="translate(' +
+    ontoGraphNum(ontoGraphPan.x) + ' ' + ontoGraphNum(ontoGraphPan.y) +
+    ') scale(' + ontoGraphNum(ontoGraphZoom) + ')">' +
+    edgeMarkup + nodeMarkup + '</g>';
+}
+
+function ontoGraphPaintSvg() {
+  const svg = document.querySelector('.onto-graph-svg');
+  if (!svg || !ontoGraphModelCache || !ontoGraphLayoutCache) return;
+  svg.innerHTML = ontoGraphSvgInner(ontoGraphModelCache);
+  ontoGraphApplySelection();
+}
+
+function ontoGraphApplySelection() {
+  const svg = document.querySelector('.onto-graph-svg');
+  if (!svg || !ontoGraphModelCache) return;
+  const selected = ontoGraphSelected;
+  const neighbours = {};
+  if (selected) neighbours[selected] = true;
+  (ontoGraphModelCache.edges || []).forEach(function (edge) {
+    if (edge.from === selected) neighbours[edge.to] = true;
+    if (edge.to === selected) neighbours[edge.from] = true;
+  });
+  svg.querySelectorAll('.onto-graph-node').forEach(function (element) {
+    const id = element.getAttribute('data-node');
+    element.classList.toggle('is-selected', Boolean(selected) && id === selected);
+    element.classList.toggle('is-dim', Boolean(selected) && !neighbours[id]);
+  });
+  svg.querySelectorAll('.onto-graph-edge').forEach(function (element) {
+    const from = element.getAttribute('data-from');
+    const to = element.getAttribute('data-to');
+    const touches = !selected || from === selected || to === selected;
+    element.classList.toggle('is-dim', !touches);
+  });
+}
+
+function ontoGraphChoose(apiName) {
+  if (!apiName) return;
+  ontoGraphSelected = apiName;
+  ontoGraphApplySelection();
+  ontoShowType(apiName);
+}
+
+function ontoGraphSvgPoint(svg, event) {
+  if (!svg || !svg.createSVGPoint) return { x: event.clientX, y: event.clientY };
+  const point = svg.createSVGPoint();
+  point.x = event.clientX;
+  point.y = event.clientY;
+  const matrix = svg.getScreenCTM();
+  if (!matrix) return { x: point.x, y: point.y };
+  const local = point.matrixTransform(matrix.inverse());
+  return { x: local.x, y: local.y };
+}
+
+function ontoGraphZoomAt(x, y, factor) {
+  const next = Math.min(2.5, Math.max(0.5, ontoGraphZoom * factor));
+  const worldX = (x - ontoGraphPan.x) / ontoGraphZoom;
+  const worldY = (y - ontoGraphPan.y) / ontoGraphZoom;
+  ontoGraphPan = { x: x - worldX * next, y: y - worldY * next };
+  ontoGraphZoom = next;
+  ontoGraphPaintSvg();
+}
+
+function ontoGraphWheel(event) {
+  event.preventDefault();
+  const point = ontoGraphSvgPoint(event.currentTarget, event);
+  ontoGraphZoomAt(point.x, point.y, event.deltaY < 0 ? 1.12 : 1 / 1.12);
+}
+
+function ontoGraphPointerDown(event) {
+  if (event.button !== 0 || !event.isPrimary) return;
+  const svg = event.currentTarget;
+  const point = ontoGraphSvgPoint(svg, event);
+  ontoGraphSuppressClick = false;
+  const nodeElement = event.target.closest ? event.target.closest('.onto-graph-node') : null;
+  if (nodeElement) {
+    const id = nodeElement.getAttribute('data-node');
+    const node = (ontoGraphLayoutCache || []).filter(function (item) {
+      return item.id === id;
+    })[0];
+    if (!node) return;
+    ontoGraphDrag = {
+      mode: 'node', node: node, start: point,
+      origin: { x: node.x, y: node.y }, moved: false,
+    };
+  } else {
+    ontoGraphDrag = {
+      mode: 'pan', start: point,
+      origin: { x: ontoGraphPan.x, y: ontoGraphPan.y }, moved: false,
+    };
+  }
+  try { svg.setPointerCapture(event.pointerId); } catch (error) { /* no capture */ }
+  event.preventDefault();
+}
+
+function ontoGraphPointerMove(event) {
+  if (!ontoGraphDrag) return;
+  const point = ontoGraphSvgPoint(event.currentTarget, event);
+  const dx = point.x - ontoGraphDrag.start.x;
+  const dy = point.y - ontoGraphDrag.start.y;
+  if (Math.abs(dx) + Math.abs(dy) > 2) ontoGraphDrag.moved = true;
+  if (ontoGraphDrag.mode === 'pan') {
+    ontoGraphPan = {
+      x: ontoGraphDrag.origin.x + dx,
+      y: ontoGraphDrag.origin.y + dy,
+    };
+  } else {
+    const node = ontoGraphDrag.node;
+    node.x = ontoGraphDrag.origin.x + dx / ontoGraphZoom;
+    node.y = ontoGraphDrag.origin.y + dy / ontoGraphZoom;
+    const halfW = node.w / 2 + 20;
+    const halfH = node.h / 2 + 20;
+    node.x = Math.min(ONTO_GRAPH_W - halfW, Math.max(halfW, node.x));
+    node.y = Math.min(ONTO_GRAPH_H - halfH, Math.max(halfH, node.y));
+  }
+  ontoGraphPaintSvg();
+  event.preventDefault();
+}
+
+function ontoGraphPointerUp(event) {
+  const drag = ontoGraphDrag;
+  ontoGraphDrag = null;
+  try { event.currentTarget.releasePointerCapture(event.pointerId); } catch (error) { /* no capture */ }
+  if (!drag) return;
+  if (drag.mode === 'node' && !drag.moved) {
+    // A real mouse click cannot be trusted here: pointer capture on mouse down
+    // retargets the trailing click to the <svg>, so event.target is never the
+    // node. Choose on the tap itself and let the short-lived flag swallow the
+    // one click that follows, then clear it so it cannot eat the next click.
+    ontoGraphSuppressClick = true;
+    window.setTimeout(function () { ontoGraphSuppressClick = false; }, 0);
+    ontoGraphChoose(drag.node.id);
+    return;
+  }
+  ontoGraphSuppressClick = drag.moved;
+}
+
+function ontoGraphClick(event) {
+  if (ontoGraphSuppressClick) {
+    ontoGraphSuppressClick = false;
+    return;
+  }
+  const node = event.target.closest ? event.target.closest('.onto-graph-node') : null;
+  if (node) ontoGraphChoose(node.getAttribute('data-node'));
+}
+
+function ontoGraphKeyDown(event) {
+  const node = event.target.closest ? event.target.closest('.onto-graph-node') : null;
+  if (!node) return;
+  if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+    event.preventDefault();
+    ontoGraphChoose(node.getAttribute('data-node'));
+  }
+}
+
+function ontoGraphWire() {
+  const svg = document.querySelector('.onto-graph-svg');
+  if (!svg) return;
+  const zoomIn = document.getElementById('onto-graph-zoom-in');
+  const zoomOut = document.getElementById('onto-graph-zoom-out');
+  const fit = document.getElementById('onto-graph-fit');
+  if (zoomIn) {
+    zoomIn.addEventListener('click', function () {
+      ontoGraphZoomAt(ONTO_GRAPH_W / 2, ONTO_GRAPH_H / 2, 1.2);
+    });
+  }
+  if (zoomOut) {
+    zoomOut.addEventListener('click', function () {
+      ontoGraphZoomAt(ONTO_GRAPH_W / 2, ONTO_GRAPH_H / 2, 1 / 1.2);
+    });
+  }
+  if (fit) {
+    fit.addEventListener('click', function () {
+      ontoGraphZoom = 1;
+      ontoGraphPan = { x: 0, y: 0 };
+      ontoGraphPaintSvg();
+    });
+  }
+  svg.addEventListener('wheel', ontoGraphWheel, { passive: false });
+  svg.addEventListener('pointerdown', ontoGraphPointerDown);
+  svg.addEventListener('pointermove', ontoGraphPointerMove);
+  svg.addEventListener('pointerup', ontoGraphPointerUp);
+  svg.addEventListener('pointercancel', ontoGraphPointerUp);
+  svg.addEventListener('click', ontoGraphClick);
+  svg.addEventListener('keydown', ontoGraphKeyDown);
+}
+
+function ontoRenderGraph() {
+  const body = document.getElementById('onto-graph-body');
+  if (!body) return;
+  const types = (ontoTypesCache && ontoTypesCache.types) || [];
+  ontoGraphModelCache = ontoGraphModel(types);
+  if (!ontoGraphModelCache.nodes.length) {
+    ontoGraphLayoutCache = null;
+    ontoGraphSelected = null;
+    body.innerHTML = '<p class="empty">No object types yet — ask in the chat to ' +
+      'create one; its graph appears here.</p>';
+    return;
+  }
+  ontoGraphLayoutCache = ontoGraphComputeLayout(ontoGraphModelCache);
+  ontoGraphZoom = 1;
+  ontoGraphPan = { x: 0, y: 0 };
+  const stillThere = ontoGraphModelCache.nodes.some(function (node) {
+    return node.id === ontoGraphSelected;
+  });
+  if (!stillThere) ontoGraphSelected = null;
+  body.innerHTML = '<div class="onto-graph-wrap">' +
+    '<div class="onto-graph-toolbar" role="toolbar" aria-label="Graph controls">' +
+    '<button type="button" id="onto-graph-zoom-in" title="Zoom in" ' +
+    'aria-label="Zoom in">+</button>' +
+    '<button type="button" id="onto-graph-zoom-out" title="Zoom out" ' +
+    'aria-label="Zoom out">−</button>' +
+    '<button type="button" id="onto-graph-fit" title="Fit graph" ' +
+    'aria-label="Fit graph">Fit</button>' +
+    '<span class="onto-graph-legend">Node = object type · arrow = link type ' +
+    '(1 : N) · number = instances</span></div>' +
+    '<svg class="onto-graph-svg" viewBox="0 0 1200 800" ' +
+    'preserveAspectRatio="xMidYMid meet" role="img" ' +
+    'aria-label="Ontology graph: object types and link types"></svg></div>' +
+    '<p class="onto-graph-hint">Click a node for its type details. Tab to a node ' +
+    'and press Enter or Space. Escape clears the selection.</p>';
+  ontoGraphPaintSvg();
+  ontoGraphWire();
+  if (ontoGraphSelected) {
+    ontoGraphApplySelection();
+    ontoShowType(ontoGraphSelected);
+  }
+}
+
+// Escape clears the graph selection, unless the chat is maximized: that Escape
+// belongs to the shell and restores the normal layout first.
+document.addEventListener('keydown', function (event) {
+  if (event.key !== 'Escape') return;
+  if (document.body.classList.contains('dock-max')) return;
+  if (ontoTab !== 'graph' || !ontoGraphSelected) return;
+  ontoGraphSelected = null;
+  ontoGraphApplySelection();
+  ontoCloseDetail();
+});
 
 // -- Types tab -------------------------------------------------------------
 
@@ -307,10 +889,14 @@ function ontoRenderTypeDetail() {
   const type = ontoTypeDetail.type || {};
   const links = ontoTypeDetail.links || [];
   const linkRows = links.map(function (link) {
+    const cardinality = link.cardinality || '';
+    const code = ontoGraphCardinalityCode(cardinality);
     return '<tr><td class="mono">' + esc(link.api_name) + '</td>' +
       '<td>' + (link.direction === 'out' ? 'out → ' : 'in ← ') +
       '<span class="mono">' + esc(link.other) + '</span></td>' +
-      '<td class="onto-count">' + esc(link.count) + '</td></tr>';
+      '<td class="onto-count">' + esc(link.count) + '</td>' +
+      '<td class="mono" title="' + esc(cardinality || 'cardinality not recorded') + '">' +
+      (code ? esc(code) : '—') + '</td></tr>';
   }).join('');
   const objects = ontoTypeObjects || { items: [], total: 0, page: 1, page_size: 50 };
   const pager = ontoPager(objects.total, objects.page, objects.page_size, 'ontoTypeObjectPage');
@@ -331,7 +917,8 @@ function ontoRenderTypeDetail() {
     '<h4>Link types</h4>' +
     (linkRows ?
       '<table class="onto-props"><thead><tr><th>Link type</th><th>Direction</th>' +
-      '<th>Links</th></tr></thead><tbody>' + linkRows + '</tbody></table>' :
+      '<th>Links</th><th>Cardinality</th></tr></thead><tbody>' + linkRows +
+      '</tbody></table>' :
       '<p class="empty">No link types touch this type.</p>') +
     '<h4>Objects <span class="meta">' + esc(objects.total) + ' total</span></h4>' +
     ontoObjectTable(objects.items) + pager +
@@ -559,4 +1146,10 @@ function ontoCloseDetail() {
     const host = document.getElementById(id);
     if (host) host.innerHTML = '';
   });
+  // In the graph tab, closing the detail also clears the node selection. The
+  // Escape handler clears it first, so this is a no-op when nothing is selected.
+  if (ontoTab === 'graph' && ontoGraphSelected) {
+    ontoGraphSelected = null;
+    ontoGraphApplySelection();
+  }
 }

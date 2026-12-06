@@ -90,6 +90,9 @@ MAX_STEPS_SHOWN = 12
 MAX_THOUGHT_CHARS = 240
 MAX_DESCRIPTION_CHARS = 200
 MAX_ANSWER_CHARS = 4000
+MAX_PROPERTY_PREVIEW = 2
+MAX_BATCH_OBJECT_IDS = 25
+MAX_VOCABULARY_FALLBACK = 25
 
 
 _FAILURE_ADVICE: dict[str, str] = {
@@ -100,12 +103,13 @@ _FAILURE_ADVICE: dict[str, str] = {
         "service answered with something unreadable."
     ),
     "agent failed": (
-        "Tell the person the ontology could not answer this question; "
-        "a narrower or differently worded question may work."
+        "Retry once; if it still fails, a narrower or differently worded question "
+        "may work, and ontology_terms shows the declared names."
     ),
     "unsupported query": (
-        "Tell the person the query was refused, quoting the construct and offset; "
-        "a narrower question may work, and ontology_terms shows the declared names."
+        "The query was repaired once automatically; if it still fails, ask the "
+        "person to narrow the question or call ontology_terms for the declared "
+        "names, then try again — do not give up yet."
     ),
     "unknown type": (
         "Call ontology_terms to find a declared object or link type, or ontology_types "
@@ -204,6 +208,40 @@ def render_terms(report: TermsReport) -> str:
             lines.append(f"{index}. {entry.name}{_entry_detail(entry)}")
     if not report.object_types and not report.link_types:
         lines.append("Nothing matched; try a broader or different name.")
+    return "\n".join(lines)
+
+
+def _render_vocabulary_fallback(store: Any) -> str:
+    """Every declared name after a zero-hit search, so the model does not guess English."""
+    vocabulary = store.vocabulary()
+    types = list(getattr(vocabulary, "types", ()) or ())
+    links = list(getattr(vocabulary, "link_types", ()) or ())
+    if not types and not links:
+        return ""
+    lines = ["Declared vocabulary (use these api_names exactly):", "Object types:"]
+    if not types:
+        lines.append("- (none declared)")
+    for entry in types[:MAX_VOCABULARY_FALLBACK]:
+        label = ""
+        display = str(getattr(entry, "display_name", "") or "")
+        if display and display != entry.api_name:
+            label = f' ("{display}")'
+        count = getattr(entry, "object_count", None)
+        suffix = f" — {count} object(s)" if isinstance(count, int) else ""
+        lines.append(f"- {entry.api_name}{label}{suffix}")
+    if len(types) > MAX_VOCABULARY_FALLBACK:
+        lines.append(f"… and {len(types) - MAX_VOCABULARY_FALLBACK} more object type(s).")
+    lines.append("Link types (source -[api_name]-> target):")
+    if not links:
+        lines.append("- (none declared)")
+    for entry in links[:MAX_VOCABULARY_FALLBACK]:
+        source = str(getattr(entry, "source_api_name", "") or "?")
+        target = str(getattr(entry, "target_api_name", "") or "?")
+        cardinality = str(getattr(entry, "cardinality", "") or "")
+        suffix = f" ({cardinality})" if cardinality else ""
+        lines.append(f"- {entry.api_name}: {source} -[{entry.api_name}]-> {target}{suffix}")
+    if len(links) > MAX_VOCABULARY_FALLBACK:
+        lines.append(f"… and {len(links) - MAX_VOCABULARY_FALLBACK} more link type(s).")
     return "\n".join(lines)
 
 
@@ -308,8 +346,9 @@ LINK_TYPES_SCHEMA = {
 
 OBJECTS_DESCRIPTION = (
     "Manage local ontology objects of one declared type. action is "
-    "list|get|search|create|update|delete; limit is 1..200; delete needs confirm "
-    "equal to the object's key label."
+    "list|get|search|create|update|delete; get takes object_id or object_ids "
+    "(1..25, one call); limit is 1..200; delete needs confirm equal to the "
+    "object's key label."
 )
 
 OBJECTS_SCHEMA = {
@@ -325,6 +364,16 @@ OBJECTS_SCHEMA = {
             "type": "integer",
             "minimum": 1,
             "description": "The object id; required for get, update and delete.",
+        },
+        "object_ids": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1},
+            "minItems": 1,
+            "maxItems": 25,
+            "description": (
+                "For action 'get': up to 25 object ids, returning each object's "
+                "detail in one call instead of one call per object."
+            ),
         },
         "props": {
             "type": "object",
@@ -360,8 +409,9 @@ OBJECTS_SCHEMA = {
 }
 
 LINKS_DESCRIPTION = (
-    "Manage local ontology links. action is list|create|delete; list needs type or "
-    "object_id; direction is in|out|both; delete is by link_id and needs no confirm."
+    "Manage local ontology links. action is list|create|delete; list needs type, "
+    "object_id or object_ids (1..25, merged in one call); direction is in|out|both; "
+    "delete is by link_id and needs no confirm."
 )
 
 LINKS_SCHEMA = {
@@ -396,11 +446,21 @@ LINKS_SCHEMA = {
             "minimum": 1,
             "description": "List links touching this object.",
         },
+        "object_ids": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 1},
+            "minItems": 1,
+            "maxItems": 25,
+            "description": (
+                "List links touching any of up to 25 objects, merged and "
+                "deduplicated by link id in one call."
+            ),
+        },
         "direction": {
             "type": "string",
             "enum": list(DIRECTIONS),
             "default": "both",
-            "description": "One of in, out, both; applies when object_id is given.",
+            "description": "One of in, out, both; applies when object_id or object_ids is given.",
         },
         "props": {"type": "object", "description": "Link property values by api_name."},
         "limit": {
@@ -470,6 +530,22 @@ def _offset(value: Any) -> int:
     if value is None:
         return 0
     return _integer(value, "offset", 0)
+
+
+def _object_ids(value: Any) -> list[int] | None:
+    """Validate a batch of object ids; duplicates collapse, order is kept."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or not value:
+        _invalid("object_ids must be a non-empty array of integers")
+    if len(value) > MAX_BATCH_OBJECT_IDS:
+        _invalid(f"object_ids must hold at most {MAX_BATCH_OBJECT_IDS} ids, got {len(value)}")
+    ids: list[int] = []
+    for index, item in enumerate(value, start=1):
+        identifier = _integer(item, f"object_ids[{index}]", 1)
+        if identifier not in ids:
+            ids.append(identifier)
+    return ids
 
 
 def _enum(value: Any, field: str, allowed: tuple[str, ...]) -> str:
@@ -661,6 +737,19 @@ def _render_link_type_detail(entry: LinkType) -> str:
     return "\n".join(lines)
 
 
+def _preview_properties(entry: OntologyObject) -> str:
+    """Up to two non-key values, so a list shows what the rows are."""
+    keys = set(entry.key_names)
+    values = [
+        str(value)
+        for name, value in entry.props.items()
+        if name not in keys and value is not None and value != ""
+    ]
+    if not values:
+        return "—"
+    return ", ".join(values[:MAX_PROPERTY_PREVIEW])
+
+
 def _render_object_list(
     type_name: str, objects: list[OntologyObject], total: int, offset: int, query: str = ""
 ) -> str:
@@ -675,10 +764,15 @@ def _render_object_list(
         f"row(s) from offset {offset}."
     ]
     rows = [
-        {"id": entry.id, "label": entry.label, "updated": _timestamp(entry.updated_at)}
+        {
+            "id": entry.id,
+            "label": entry.label,
+            "updated": _timestamp(entry.updated_at),
+            "properties": _preview_properties(entry),
+        }
         for entry in objects
     ]
-    lines.append(markdown_table(["id", "label", "updated"], rows))
+    lines.append(markdown_table(["id", "label", "updated", "properties"], rows))
     if len(objects) > MAX_VISIBLE_ROWS:
         lines.append(
             f"… showing the first {MAX_VISIBLE_ROWS} of {len(objects)} returned row(s); "
@@ -931,6 +1025,7 @@ def _manage_objects(
     action: Any,
     type: Any,
     object_id: Any,
+    object_ids: Any,
     props: Any,
     query: Any,
     limit: Any,
@@ -941,12 +1036,19 @@ def _manage_objects(
     store = service.store
     type_name = _name(type, "type")
     if action == "list":
-        _forbid(action, props=props, query=query, object_id=object_id, confirm=confirm)
+        _forbid(
+            action,
+            props=props,
+            query=query,
+            object_id=object_id,
+            object_ids=object_ids,
+            confirm=confirm,
+        )
         start = _offset(offset)
         objects, total = store.list_objects(type_name, limit=_limit(limit), offset=start)
         return _render_object_list(type_name, objects, total, start)
     if action == "search":
-        _forbid(action, props=props, object_id=object_id, confirm=confirm)
+        _forbid(action, props=props, object_id=object_id, object_ids=object_ids, confirm=confirm)
         query_text = _name(query, "query")
         start = _offset(offset)
         objects, total = store.list_objects(
@@ -955,11 +1057,19 @@ def _manage_objects(
         return _render_object_list(type_name, objects, total, start, query_text)
     if action == "get":
         _forbid(action, props=props, query=query, confirm=confirm)
+        batch = _object_ids(object_ids)
+        if batch is not None:
+            if object_id is not None:
+                _invalid("action 'get' takes object_id or object_ids, not both")
+            entries = [store.get_object(identifier) for identifier in batch]
+            for entry in entries:
+                _ensure_type(entry, type_name)
+            return "\n\n".join(_render_object_detail(store, entry) for entry in entries)
         entry = store.get_object(_integer(object_id, "object_id", 1))
         _ensure_type(entry, type_name)
         return _render_object_detail(store, entry)
     if action == "create":
-        _forbid(action, object_id=object_id, query=query, confirm=confirm)
+        _forbid(action, object_id=object_id, object_ids=object_ids, query=query, confirm=confirm)
         if props is None:
             _invalid("action 'create' needs a props object")
         values = _props(props)
@@ -975,7 +1085,7 @@ def _manage_objects(
         label = f' (key label "{entry.label}")' if entry.label else ""
         return f"Created object {entry.id} of type '{entry.type_api_name}'{label}."
     if action == "update":
-        _forbid(action, query=query, confirm=confirm)
+        _forbid(action, query=query, confirm=confirm, object_ids=object_ids)
         entry_id = _integer(object_id, "object_id", 1)
         if props is None:
             _invalid("action 'update' needs a props patch")
@@ -996,7 +1106,7 @@ def _manage_objects(
             f"Updated object {entry.id} of type '{entry.type_api_name}'; "
             f"changed: {', '.join(sorted(patch))}."
         )
-    _forbid(action, props=props, query=query)
+    _forbid(action, props=props, query=query, object_ids=object_ids)
     entry_id = _integer(object_id, "object_id", 1)
     entry = store.get_object(entry_id)
     _ensure_type(entry, type_name)
@@ -1024,6 +1134,7 @@ def _manage_links(
     from_id: Any,
     to_id: Any,
     object_id: Any,
+    object_ids: Any,
     direction: Any,
     props: Any,
     limit: Any,
@@ -1034,21 +1145,39 @@ def _manage_links(
     selected_direction = _enum(direction or "both", "direction", DIRECTIONS)
     if action == "list":
         _forbid(action, link_id=link_id, from_id=from_id, to_id=to_id, props=props)
-        if type is None and object_id is None:
+        batch = _object_ids(object_ids)
+        if batch is not None and object_id is not None:
+            _invalid("action 'list' takes object_id or object_ids, not both")
+        if type is None and object_id is None and batch is None:
             _invalid("action 'list' needs type or object_id")
         type_name = _name(type, "type") if type is not None else None
-        touched = _integer(object_id, "object_id", 1) if object_id is not None else None
         start = _offset(offset)
+        page_limit = _limit(limit)
+        if batch is not None:
+            merged: dict[int, OntologyLink] = {}
+            for identifier in batch:
+                links, _ = store.list_links(
+                    type_api_name=type_name,
+                    object_id=identifier,
+                    direction=selected_direction,
+                    limit=200,
+                )
+                for link in links:
+                    merged.setdefault(link.id, link)
+            unique = [merged[key] for key in sorted(merged)]
+            page = unique[start : start + page_limit]
+            return _render_link_list(page, len(unique), start)
+        touched = _integer(object_id, "object_id", 1) if object_id is not None else None
         links, total = store.list_links(
             type_api_name=type_name,
             object_id=touched,
             direction=selected_direction,
-            limit=_limit(limit),
+            limit=page_limit,
             offset=start,
         )
         return _render_link_list(links, total, start)
     if action == "create":
-        _forbid(action, link_id=link_id, object_id=object_id)
+        _forbid(action, link_id=link_id, object_id=object_id, object_ids=object_ids)
         type_name = _name(type, "type")
         source_id = _integer(from_id, "from_id", 1)
         target_id = _integer(to_id, "to_id", 1)
@@ -1072,6 +1201,7 @@ def _manage_links(
         from_id=from_id,
         to_id=to_id,
         object_id=object_id,
+        object_ids=object_ids,
         props=props,
     )
     entry_id = _integer(link_id, "link_id", 1)
@@ -1110,7 +1240,13 @@ def make_tools(settings, service: OntologyService) -> list[Tool]:
                 f"between 1 and 25, got {limit!r}."
             )
         try:
-            return render_terms(service.terms(query, limit=limit))
+            report = service.terms(query, limit=limit)
+            text = render_terms(report)
+            if not report.object_types and not report.link_types:
+                fallback = _render_vocabulary_fallback(service.store)
+                if fallback:
+                    text = f"{text}\n{fallback}"
+            return text
         except OntologyFailure as failure:
             return failure_text(failure)
 
@@ -1162,6 +1298,7 @@ def make_tools(settings, service: OntologyService) -> list[Tool]:
         action: str = "",
         type: str = "",
         object_id: int | None = None,
+        object_ids: list | None = None,
         props: dict | None = None,
         query: str | None = None,
         limit: int | None = None,
@@ -1170,7 +1307,16 @@ def make_tools(settings, service: OntologyService) -> list[Tool]:
     ) -> str:
         try:
             return _manage_objects(
-                service, action, type, object_id, props, query, limit, offset, confirm
+                service,
+                action,
+                type,
+                object_id,
+                object_ids,
+                props,
+                query,
+                limit,
+                offset,
+                confirm,
             )
         except _InvalidArgument as exc:
             return f"Error: invalid: {exc}"
@@ -1184,6 +1330,7 @@ def make_tools(settings, service: OntologyService) -> list[Tool]:
         from_id: int | None = None,
         to_id: int | None = None,
         object_id: int | None = None,
+        object_ids: list | None = None,
         direction: str | None = None,
         props: dict | None = None,
         limit: int | None = None,
@@ -1198,6 +1345,7 @@ def make_tools(settings, service: OntologyService) -> list[Tool]:
                 from_id,
                 to_id,
                 object_id,
+                object_ids,
                 direction,
                 props,
                 limit,

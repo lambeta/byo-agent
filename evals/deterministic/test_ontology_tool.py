@@ -16,6 +16,7 @@ from byo.loop.types import Response, TextBlock, Usage
 from byo.ontology.service import MAX_VISIBLE_ROWS, OntologyService
 from byo.ontology.store import OntologyStore, PropertySpec
 from byo.tools import build_registry, default_ontology_service
+from byo.tools.ontology import LINKS_SCHEMA, OBJECTS_SCHEMA
 
 QUESTION = "How many buying groups are there?"
 CYPHER = "MATCH (b:BuyingGroup) RETURN count(*) AS buying_group_count"
@@ -81,6 +82,65 @@ def store(conn) -> OntologyStore:
     return store
 
 
+HOSPITAL_PROPS = (
+    PropertySpec("HospitalId", "number", required=True, is_key=True, position=0),
+    PropertySpec("HospitalName", "string", required=True, position=1),
+)
+DEPARTMENT_PROPS = (
+    PropertySpec("DepartmentId", "number", required=True, is_key=True, position=0),
+    PropertySpec("DepartmentName", "string", required=True, position=1),
+    PropertySpec("Floor", "number", position=2),
+)
+ROOM_PROPS = (
+    PropertySpec("RoomId", "number", required=True, is_key=True, position=0),
+    PropertySpec("RoomNumber", "string", required=True, position=1),
+)
+PATIENT_PROPS = (
+    PropertySpec("PatientId", "number", required=True, is_key=True, position=0),
+    PropertySpec("PatientName", "string", required=True, position=1),
+)
+DEPARTMENT_NAMES = (
+    "Intensive Care Unit",
+    "Emergency",
+    "Surgical Services",
+    "Cardiology",
+    "Oncology",
+)
+
+
+@pytest.fixture
+def hospital_store(conn) -> OntologyStore:
+    """A small Lamna-shaped graph, so batch output is easy to predict by id."""
+    local = OntologyStore(conn, clock=lambda: 1_000.0)
+    local.create_object_type("Hospitals", display_name="Hospital", properties=HOSPITAL_PROPS)
+    local.create_object_type("Departments", display_name="Department", properties=DEPARTMENT_PROPS)
+    local.create_object_type("Rooms", display_name="Room", properties=ROOM_PROPS)
+    local.create_object_type("Patients", display_name="Patient", properties=PATIENT_PROPS)
+    seattle = local.create_object("Hospitals", {"HospitalId": 1, "HospitalName": "Seattle"})
+    local.create_object("Hospitals", {"HospitalId": 2, "HospitalName": "Bellevue"})
+    for index, name in enumerate(DEPARTMENT_NAMES, start=1):
+        local.create_object(
+            "Departments",
+            {"DepartmentId": index, "DepartmentName": name, "Floor": index},
+        )
+    local.create_object("Rooms", {"RoomId": 1, "RoomNumber": "101"})
+    local.create_object("Rooms", {"RoomId": 2, "RoomNumber": "102"})
+    local.create_object("Patients", {"PatientId": 1, "PatientName": "Alice"})
+    local.create_object("Patients", {"PatientId": 2, "PatientName": "Bob"})
+    local.create_link_type("inHospital", "Departments", "Hospitals", cardinality="many_to_one")
+    local.create_link_type("inDepartment", "Rooms", "Departments", cardinality="many_to_one")
+    local.create_link_type("admittedTo", "Patients", "Rooms", cardinality="many_to_one")
+    local.create_link_type("adjacentTo", "Departments", "Departments", cardinality="many_to_many")
+    departments = local.list_objects("Departments", limit=200)[0]
+    for department in departments:
+        local.create_link("inHospital", department.id, seattle.id)
+    local.create_link("adjacentTo", departments[0].id, departments[1].id)
+    rooms = local.list_objects("Rooms", limit=200)[0]
+    patients = local.list_objects("Patients", limit=200)[0]
+    local.create_link("admittedTo", patients[0].id, rooms[0].id)
+    return local
+
+
 def service(store: OntologyStore, adapter=None) -> OntologyService:
     return OntologyService(store=store, adapter=adapter, model="test-model")
 
@@ -99,6 +159,16 @@ def run_ask(settings, conn, store, args, adapter=None):
 def run_terms(settings, conn, store, args):
     registry, _ = ontology_registry(settings, conn, store)
     return registry.execute("ontology_terms", args)
+
+
+def run_objects(settings, conn, store, args):
+    registry, _ = ontology_registry(settings, conn, store)
+    return registry.execute("ontology_objects", args)
+
+
+def run_links(settings, conn, store, args):
+    registry, _ = ontology_registry(settings, conn, store)
+    return registry.execute("ontology_links", args)
 
 
 # --- configuration -----------------------------------------------------------
@@ -184,7 +254,7 @@ def test_ask_missing_type_keeps_the_unknown_type_category(settings, conn, store)
         conn,
         store,
         {"question": "who?"},
-        adapter=FakeAdapter(["MATCH (x:Missing) RETURN x"]),
+        adapter=FakeAdapter(["MATCH (x:Missing) RETURN x", "MATCH (x:Missing) RETURN x"]),
     )
     assert output.startswith("Error: unknown type:")
     assert "unknown type 'Missing'" in output
@@ -264,6 +334,187 @@ def test_terms_limit_out_of_range_is_an_argument_error(settings, conn, store):
 def test_terms_no_match_says_so(settings, conn, store):
     output = run_terms(settings, conn, store, {"query": "zzzz"})
     assert "Nothing matched" in output
+
+
+# --- fallback efficiency: lists, vocabulary, batches -------------------------
+
+
+def test_department_list_shows_a_properties_preview(settings, conn, hospital_store):
+    output = run_objects(settings, conn, hospital_store, {"action": "list", "type": "Departments"})
+    assert output.startswith("Objects of type 'Departments' — 5 total")
+    assert "| properties |" in output
+    assert "Surgical Services, 3" in output
+    assert "Intensive Care Unit, 1" in output
+
+
+def test_object_list_without_a_non_key_property_shows_a_dash(settings, conn):
+    local = OntologyStore(conn, clock=lambda: 1_000.0)
+    local.create_object_type(
+        "Tags",
+        properties=(PropertySpec("name", "string", required=True, is_key=True, position=0),),
+    )
+    local.create_object("Tags", {"name": "alpha"})
+    output = run_objects(settings, conn, local, {"action": "list", "type": "Tags"})
+    assert "| — |" in output
+
+
+def test_terms_no_match_lists_the_declared_vocabulary(settings, conn, hospital_store):
+    output = run_terms(settings, conn, hospital_store, {"query": "病人"})
+    assert "Nothing matched" in output
+    assert "Declared vocabulary (use these api_names exactly):" in output
+    assert "Object types:" in output
+    assert "\n- Patients" in output
+    assert "\n- Departments" in output
+    assert "Link types (source -[api_name]-> target):" in output
+    assert "\n- admittedTo:" in output
+
+
+def test_terms_fallback_caps_the_vocabulary(settings, conn):
+    local = OntologyStore(conn, clock=lambda: 1_000.0)
+    for index in range(27):
+        local.create_object_type(
+            f"Type{index:02d}",
+            properties=(PropertySpec("id", "number", required=True, is_key=True, position=0),),
+        )
+    output = run_terms(settings, conn, local, {"query": "no-such-name"})
+    assert "Nothing matched" in output
+    assert "… and 2 more object type(s)." in output
+
+
+def test_objects_get_accepts_a_batch_of_five_departments(settings, conn, hospital_store):
+    output = run_objects(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "get", "type": "Departments", "object_ids": [3, 4, 5, 6, 7]},
+    )
+    assert output.count("of type Departments") == 5
+    assert output.count("\n\n") == 4
+    assert "Object 5 of type Departments" in output
+    assert "Surgical Services" in output
+
+
+def test_objects_get_batch_checks_every_object_type(settings, conn, hospital_store):
+    output = run_objects(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "get", "type": "Departments", "object_ids": [3, 8]},
+    )
+    assert output.startswith("Error: invalid:")
+    assert "not a 'Departments'" in output
+
+
+def test_objects_get_accepts_the_maximum_batch(settings, conn, hospital_store):
+    output = run_objects(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "get", "type": "Departments", "object_ids": [5] * 25},
+    )
+    assert output.count("of type Departments") == 1
+
+
+def test_links_list_merges_object_ids_and_deduplicates(settings, conn, hospital_store):
+    output = run_links(
+        settings, conn, hospital_store, {"action": "list", "object_ids": [3, 4, 5, 6, 7]}
+    )
+    assert "Links — 6 total, showing 6 row(s) from offset 0." in output
+    assert output.count("| inHospital |") == 5
+    assert output.count("| adjacentTo |") == 1
+
+
+def test_links_list_object_ids_still_filters_by_type(settings, conn, hospital_store):
+    output = run_links(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "list", "type": "inHospital", "object_ids": [3, 4, 5]},
+    )
+    assert "Links — 3 total" in output
+    assert output.count("| inHospital |") == 3
+
+
+def test_links_list_accepts_the_maximum_batch(settings, conn, hospital_store):
+    output = run_links(settings, conn, hospital_store, {"action": "list", "object_ids": [5] * 25})
+    assert "Links — 1 total, showing 1 row(s) from offset 0." in output
+
+
+def test_batch_object_ids_fields_are_in_the_schemas(settings, conn, hospital_store):
+    registry, _ = ontology_registry(settings, conn, hospital_store)
+    schemas = {item["name"]: item["input_schema"] for item in registry.schemas()}
+    for schema in (schemas["ontology_objects"], schemas["ontology_links"]):
+        assert schema["additionalProperties"] is False
+        field = schema["properties"]["object_ids"]
+        assert field["type"] == "array"
+        assert field["items"] == {"type": "integer", "minimum": 1}
+        assert field["minItems"] == 1
+        assert field["maxItems"] == 25
+    assert OBJECTS_SCHEMA["properties"]["object_ids"]["maxItems"] == 25
+    assert LINKS_SCHEMA["properties"]["object_ids"]["maxItems"] == 25
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"action": "get", "type": "Departments", "object_ids": []},
+        {"action": "get", "type": "Departments", "object_ids": list(range(1, 27))},
+        {"action": "get", "type": "Departments", "object_ids": [0]},
+        {"action": "get", "type": "Departments", "object_ids": [3.5]},
+        {"action": "get", "type": "Departments", "object_ids": [True]},
+        {"action": "get", "type": "Departments", "object_ids": ["3"]},
+        {"action": "get", "type": "Departments", "object_id": 3, "object_ids": [4]},
+    ],
+)
+def test_objects_get_rejects_bad_object_ids(settings, conn, hospital_store, args):
+    output = run_objects(settings, conn, hospital_store, args)
+    assert output.startswith("Error: invalid:")
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        {"action": "list", "object_ids": []},
+        {"action": "list", "object_ids": list(range(1, 27))},
+        {"action": "list", "object_id": 3, "object_ids": [4]},
+        {"action": "list", "type": "inHospital", "object_ids": [0]},
+    ],
+)
+def test_links_list_rejects_bad_object_ids(settings, conn, hospital_store, args):
+    output = run_links(settings, conn, hospital_store, args)
+    assert output.startswith("Error: invalid:")
+
+
+def test_object_ids_are_only_for_get_or_list(settings, conn, hospital_store):
+    created = run_objects(
+        settings,
+        conn,
+        hospital_store,
+        {
+            "action": "create",
+            "type": "Departments",
+            "object_ids": [3],
+            "props": {"DepartmentId": 9, "DepartmentName": "New", "Floor": 1},
+        },
+    )
+    assert created.startswith("Error: invalid:")
+    assert "object_ids" in created
+    deleted = run_objects(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "delete", "type": "Departments", "object_ids": [3]},
+    )
+    assert deleted.startswith("Error: invalid:")
+    assert "object_ids" in deleted
+    linked = run_links(
+        settings,
+        conn,
+        hospital_store,
+        {"action": "create", "type": "inHospital", "object_ids": [3]},
+    )
+    assert linked.startswith("Error: invalid:")
+    assert "object_ids" in linked
 
 
 # --- a turn through the loop -------------------------------------------------

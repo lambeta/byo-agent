@@ -91,10 +91,34 @@ def _apply_step(run: dict[str, Any], event: dict[str, Any]) -> None:
         cypher = str(event.get("cypher") or "")
         if step is not None:
             step["cypher"] = cypher
+            _apply_refusal(step, event)
         else:
-            run["steps"].append(
-                {"node": node, "label": node, "thought": "", "duration_ms": None, "cypher": cypher}
-            )
+            step = {
+                "node": node,
+                "label": node,
+                "thought": "",
+                "duration_ms": None,
+                "cypher": cypher,
+            }
+            _apply_refusal(step, event)
+            run["steps"].append(step)
+
+
+def _apply_refusal(step: dict[str, Any], event: dict[str, Any]) -> None:
+    """Carry a refused query's category and message onto its step.
+
+    The success path keeps exactly its old shape; only an ``ok: false`` record
+    adds the two fields, so a reader can tell a submitted query from a refused one.
+    """
+    if event.get("ok") is not False:
+        return
+    step["ok"] = False
+    error = event.get("error")
+    if isinstance(error, dict):
+        step["error"] = {
+            "category": str(error.get("category") or ""),
+            "message": str(error.get("message") or ""),
+        }
 
 
 def runs(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -260,8 +284,8 @@ def _object_counts(conn: sqlite3.Connection) -> dict[int, int]:
 def _link_type_rows(conn: sqlite3.Connection) -> list[Any]:
     return _rows(
         conn,
-        "SELECT id, api_name, source_type_id, target_type_id FROM ontology_link_types "
-        "ORDER BY api_name COLLATE NOCASE",
+        "SELECT id, api_name, source_type_id, target_type_id, cardinality "
+        "FROM ontology_link_types ORDER BY api_name COLLATE NOCASE",
     )
 
 
@@ -275,6 +299,7 @@ def _link_entries(conn: sqlite3.Connection, type_id: int, others: dict[int, str]
                     "api_name": str(row[1]),
                     "direction": "out",
                     "other": others.get(target, ""),
+                    "cardinality": str(row[4]),
                 }
             )
         elif target == type_id:
@@ -283,6 +308,7 @@ def _link_entries(conn: sqlite3.Connection, type_id: int, others: dict[int, str]
                     "api_name": str(row[1]),
                     "direction": "in",
                     "other": others.get(source, ""),
+                    "cardinality": str(row[4]),
                 }
             )
     return entries
@@ -355,6 +381,7 @@ def type_payload(home: Path, api_name: str) -> dict[str, Any] | None:
                             [other],
                         )[0][0]
                     ),
+                    "cardinality": str(row[4]),
                     "count": count,
                 }
             )

@@ -49,8 +49,8 @@ def seed(conn) -> OntologyStore:
         display_name="Company",
         properties=(PropertySpec("id", "string", is_key=True),),
     )
-    store.create_link_type("WORKS_AT", "Person", "Company")
-    store.create_link_type("ADVISES", "Company", "Person")
+    store.create_link_type("WORKS_AT", "Person", "Company", cardinality="many_to_one")
+    store.create_link_type("ADVISES", "Company", "Person", cardinality="one_to_many")
     person = store.create_object("Person", {"id": "p1", "name": "Ada"})
     other = store.create_object("Person", {"id": "p2", "name": "Grace"})
     company = store.create_object("Company", {"id": "acme"})
@@ -114,8 +114,18 @@ def test_types_payload_lists_types_with_properties_and_link_directions(settings,
     assert person["properties"][0]["is_key"] is True
     assert person["properties"][0]["required"] is True
     assert person["link_types"] == [
-        {"api_name": "ADVISES", "direction": "in", "other": "Company"},
-        {"api_name": "WORKS_AT", "direction": "out", "other": "Company"},
+        {
+            "api_name": "ADVISES",
+            "direction": "in",
+            "other": "Company",
+            "cardinality": "one_to_many",
+        },
+        {
+            "api_name": "WORKS_AT",
+            "direction": "out",
+            "other": "Company",
+            "cardinality": "many_to_one",
+        },
     ]
 
     company = payload["types"][0]
@@ -140,13 +150,52 @@ def test_type_payload_returns_the_type_first_page_and_link_counts(settings, onto
     assert [item["label"] for item in payload["objects"]["items"]] == ["p1", "p2"]
     assert set(payload["objects"]["items"][0]) == OBJECT_KEYS - {"type"}
     assert payload["links"] == [
-        {"api_name": "ADVISES", "direction": "in", "other": "Company", "count": 1},
-        {"api_name": "WORKS_AT", "direction": "out", "other": "Company", "count": 1},
+        {
+            "api_name": "ADVISES",
+            "direction": "in",
+            "other": "Company",
+            "cardinality": "one_to_many",
+            "count": 1,
+        },
+        {
+            "api_name": "WORKS_AT",
+            "direction": "out",
+            "other": "Company",
+            "cardinality": "many_to_one",
+            "count": 1,
+        },
     ]
 
 
 def test_type_payload_is_none_for_an_absent_type(settings, ontology):
     assert ontology_ops.type_payload(settings.home, "Ghost") is None
+
+
+def test_link_payloads_cover_every_cardinality(settings, ontology):
+    ontology.create_link_type("OWNS", "Person", "Company", cardinality="one_to_one")
+    ontology.create_link_type("SUPPLIES", "Company", "Person", cardinality="many_to_many")
+
+    types = {item["api_name"]: item for item in ontology_ops.types_payload(settings.home)["types"]}
+    person_links = {
+        entry["api_name"]: entry["cardinality"] for entry in types["Person"]["link_types"]
+    }
+    assert person_links == {
+        "ADVISES": "one_to_many",
+        "OWNS": "one_to_one",
+        "SUPPLIES": "many_to_many",
+        "WORKS_AT": "many_to_one",
+    }
+    assert set(person_links.values()) == {
+        "one_to_one",
+        "one_to_many",
+        "many_to_one",
+        "many_to_many",
+    }
+
+    detail = ontology_ops.type_payload(settings.home, "Person")
+    assert detail is not None
+    detail_links = {entry["api_name"]: entry["cardinality"] for entry in detail["links"]}
+    assert detail_links == person_links
 
 
 def test_objects_payload_pages_and_reports_the_unfiltered_total(settings, ontology):

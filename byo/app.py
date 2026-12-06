@@ -52,6 +52,9 @@ class Agent:
         self.settings = settings or load_settings()
         self.settings.ensure_home()
         self.conn = conn or connect(self.settings.home)
+        # A caller-provided adapter is a test double or a fixed choice; only the
+        # one built here may be swapped when the provider changes at runtime.
+        self.adapter_is_default = adapter is None
         self.adapter = adapter if adapter is not None else build_adapter(self.settings)
         if memory is AUTO:
             from byo.memory import Memory

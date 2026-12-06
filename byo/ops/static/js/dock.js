@@ -374,26 +374,98 @@ async function forgetFact(id) {
   }
 }
 
+// The save outcome outlives one render: refresh() redraws the settings card,
+// so the notice is module state, not a value passed into settingsView.
+let SETTINGS_NOTICE = '';
+let SETTINGS_NOTICE_ERROR = false;
+let SETTINGS_SAVING = false;
+
+function settingsFeedback() {
+  if (!SETTINGS_NOTICE) return '';
+  return '<p class="' + (SETTINGS_NOTICE_ERROR ? 'fact-error' : 'fact-notice') +
+    '" role="status">' + esc(SETTINGS_NOTICE) + '</p>';
+}
+
+// On refusal the inputs keep what the person typed, so only the feedback slot
+// is redrawn; a server round-trip there would wipe the form.
+function renderSettingsFeedback() {
+  const slot = document.getElementById('settings-feedback');
+  if (slot) slot.innerHTML = settingsFeedback();
+}
+
 function settingsView(data) {
   const settings = data.settings || {};
+  const overridden = (Array.isArray(settings.env_override) ? settings.env_override : [])
+    .filter(function (key) { return key === 'BYO_MODEL' || key === 'BYO_PROVIDER'; });
   return '<section class="card">' +
-    '<div class="meta"><span>home ' + esc(settings.home) + '</span></div>' +
+    '<div class="meta"><span>home ' + esc(settings.home) + '</span>' +
+      (settings.dotenv_path
+        ? '<span>settings file ' + esc(settings.dotenv_path) + '</span>' : '') +
+    '</div>' +
+    (settings.reload_error
+      ? '<p class="fact-error" role="alert">The settings file could not be reloaded: ' +
+        esc(settings.reload_error) + '</p>'
+      : '') +
+    (overridden.length
+      ? '<p class="fact-warning">' + esc(overridden.join(', ')) +
+        ' comes from the process environment, which takes precedence over the .env file; ' +
+        'editing .env will not change it.</p>'
+      : '') +
     '<label for="provider">provider</label>' +
     '<input id="provider" type="text" value="' + esc(settings.provider) + '">' +
     '<label for="model">model</label>' +
     '<input id="model" type="text" value="' + esc(settings.model) + '">' +
     '<label for="api_key">API key ' + (settings.has_key ? '(a key is set)' : '(none set)') + '</label>' +
     '<input id="api_key" type="password" placeholder="paste to replace, never shown again">' +
+    '<p class="meta"><span>Saved settings apply to the next message.</span></p>' +
     '<p><button class="primary" onclick="saveSettings()">Save</button></p>' +
+    '<div id="settings-feedback">' + settingsFeedback() + '</div>' +
     '</section>';
 }
 
+function settingsReason(error) {
+  const message = (error && error.message) || 'the server refused the change';
+  return /[.!?]$/.test(message) ? message : message + '.';
+}
+
 async function saveSettings() {
+  if (SETTINGS_SAVING) return;
+  SETTINGS_SAVING = true;
   const provider = document.getElementById('provider').value;
   const model = document.getElementById('model').value;
   const apiKey = document.getElementById('api_key').value;
   const payload = { provider: provider, model: model };
   if (apiKey) payload.api_key = apiKey;
-  await API.post('/api/settings', payload);
-  await refresh();
+  let result;
+  try {
+    result = await API.post('/api/settings', payload);
+  } catch (error) {
+    SETTINGS_NOTICE = 'The settings could not be saved: ' +
+      (error && error.message ? error.message : 'network error') + '.';
+    SETTINGS_NOTICE_ERROR = true;
+    SETTINGS_SAVING = false;
+    renderSettingsFeedback();
+    return;
+  }
+  // API.post does not throw on 4xx: a refusal arrives as {error: {...}}.
+  if (result && result.error) {
+    SETTINGS_NOTICE = 'Not saved: ' + settingsReason(result.error);
+    SETTINGS_NOTICE_ERROR = true;
+    SETTINGS_SAVING = false;
+    renderSettingsFeedback();
+    return;
+  }
+  const saved = (result && result.settings) || {};
+  SETTINGS_NOTICE = 'Saved — the next message uses ' + (saved.model || model) + '.';
+  SETTINGS_NOTICE_ERROR = false;
+  try {
+    await refresh();
+  } catch (error) {
+    // The save landed; only the reload failed, so the notice stays truthful.
+    SETTINGS_NOTICE += ' (the page could not reload: ' +
+      (error && error.message ? error.message : 'network error') + ')';
+    renderSettingsFeedback();
+  } finally {
+    SETTINGS_SAVING = false;
+  }
 }

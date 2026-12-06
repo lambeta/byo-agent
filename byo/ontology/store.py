@@ -32,10 +32,13 @@ _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _VALUE_TYPES = ("string", "number", "boolean", "date")
 _CARDINALITIES = ("one_to_one", "one_to_many", "many_to_one", "many_to_many")
 # (max targets per source, max sources per target); None means unbounded.
+# Read each label source-end to target-end, the same way openKMS and Fabric do:
+# ``one_to_many`` is one source to many targets, ``many_to_one`` is many sources
+# to one target.
 _CARDINALITY_LIMITS: dict[str, tuple[int | None, int | None]] = {
     "one_to_one": (1, 1),
-    "one_to_many": (1, None),
-    "many_to_one": (None, 1),
+    "one_to_many": (None, 1),
+    "many_to_one": (1, None),
     "many_to_many": (None, None),
 }
 _MAX_PAGE = 200

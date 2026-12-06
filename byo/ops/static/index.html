@@ -64,7 +64,11 @@
   <aside id="dock">
     <div class="dockhead">
       <span class="dt">Chat</span>
-      <button id="dock-close" title="Collapse chat" aria-label="Collapse chat">&rsaquo;</button>
+      <span class="dockhead-actions">
+        <button type="button" id="dock-max" title="Maximize chat" aria-label="Maximize chat"
+                aria-pressed="false">&#10530;</button>
+        <button id="dock-close" title="Collapse chat" aria-label="Collapse chat">&rsaquo;</button>
+      </span>
     </div>
     <div class="sesshead">
       <button type="button" id="new-chat" class="sessbtn">+ New chat</button>

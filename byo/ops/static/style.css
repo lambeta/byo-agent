@@ -167,8 +167,13 @@ main { overflow: auto; min-width: 0; display: flex; flex-direction: column; }
   font: 900 var(--byo-text-1) var(--byo-font-display);
   text-transform: uppercase; letter-spacing: var(--byo-track-wide);
 }
-#dock-close { box-shadow: none; border-color: transparent; padding: 2px 8px; }
-#dock-close:hover { border-color: var(--byo-ink); box-shadow: var(--byo-shadow-row); }
+.dockhead-actions { display: flex; align-items: center; gap: var(--byo-space-1); }
+#dock-max, #dock-close { box-shadow: none; border-color: transparent; padding: 2px 8px; }
+#dock-max:hover, #dock-close:hover { border-color: var(--byo-ink); box-shadow: var(--byo-shadow-row); }
+body.dock-max #dock-max {
+  background: var(--byo-accent-brand); color: var(--byo-ink-on-accent);
+  border-color: var(--byo-ink);
+}
 .chatlog { flex: 1; min-height: 0; overflow-y: auto; padding: var(--byo-space-3); }
 .chat-notice {
   margin: 0; padding: 6px var(--byo-space-3);
@@ -222,7 +227,7 @@ main { overflow: auto; min-width: 0; display: flex; flex-direction: column; }
   padding: var(--byo-space-2);
 }
 #chat-input {
-  flex: 1; padding: 11px 13px; font: var(--byo-text-1) var(--byo-font-body);
+  flex: 1; min-width: 0; padding: 11px 13px; font: var(--byo-text-1) var(--byo-font-body);
   border: var(--byo-contour-w) solid var(--byo-ink); border-radius: var(--byo-radius);
   background: var(--byo-field); color: var(--byo-ink);
   resize: none; line-height: 1.4; max-height: 160px;
@@ -265,6 +270,17 @@ body.dock-closed #dock, body.dock-closed .resizer { display: none; }
   border-right: 0; display: none;
 }
 body.dock-closed #dock-reopen { display: block; }
+
+/* Chat maximized: one grid cell, the dock fills it. The rail, main view and
+   resizer leave the layout rather than merely hiding behind the chat. */
+body.dock-max { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+body.dock-max .rail, body.dock-max main, body.dock-max .resizer { display: none; }
+body.dock-max #dock {
+  grid-column: 1; grid-row: 1;
+  border-left: 0; border-top: 0;
+  width: 100%; height: 100%; max-height: none;
+}
+body.dock-max #dock-reopen { display: none; }
 
 /* --- Buttons -------------------------------------------------------------- */
 button {
@@ -339,6 +355,7 @@ h1 {
   border: var(--byo-contour-w) dashed var(--byo-ink); border-radius: var(--byo-radius);
   background: var(--byo-panel); color: var(--byo-ink); font-size: var(--byo-text-2);
 }
+.onto-detail:empty { display: none; }
 .onto-output pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .steps { display: flex; flex-direction: column; gap: var(--byo-space-1); margin: var(--byo-space-2) 0; }
 .step {
@@ -641,6 +658,8 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
     max-height: 42vh;
   }
   body.dock-closed #dock { display: none; }
+  body.dock-max { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  body.dock-max #dock { max-height: none; border-top: 0; }
   #view { padding: var(--byo-space-3); }
   .map-text-item { grid-template-columns: 12px 1fr; }
   .map-text-item .text-summary, .map-text-item .text-state { grid-column: 2; }
@@ -958,12 +977,82 @@ button[disabled], button[disabled]:hover, button[disabled]:active {
 .onto-props { background: var(--byo-panel); }
 .onto-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 
+/* --- ontology graph: object types as nodes, link types as arrows ----------------
+   One deterministic SVG projection of /api/ontology/types: edges under nodes,
+   rects with names and instance counts, a viewport that pans and zooms. Every
+   colour is a token, and the graph answers only reads. */
+.onto-graph-wrap {
+  border: var(--byo-contour-w) solid var(--byo-ink);
+  border-radius: var(--byo-radius); background: var(--byo-panel); overflow: hidden;
+}
+.onto-graph-toolbar {
+  display: flex; align-items: center; gap: var(--byo-space-1);
+  padding: 5px var(--byo-space-2);
+  border-bottom: var(--byo-contour-w) solid var(--byo-ink);
+  background: var(--byo-panel-raised);
+}
+.onto-graph-toolbar button {
+  padding: 2px 9px; font: 700 var(--byo-text-2) var(--byo-font-mono);
+  box-shadow: none;
+}
+.onto-graph-toolbar button:hover { box-shadow: var(--byo-shadow-row); transform: none; }
+.onto-graph-toolbar button:active { box-shadow: var(--byo-shadow-press); transform: translate(1px, 1px); }
+.onto-graph-legend {
+  margin-left: auto; color: var(--byo-ink-soft);
+  font: var(--byo-text-3) var(--byo-font-mono);
+}
+.onto-graph-svg {
+  display: block; width: 100%; height: min(62vh, 640px);
+  background: var(--byo-panel); touch-action: none; cursor: grab;
+}
+.onto-graph-svg:active { cursor: grabbing; }
+.onto-graph-edge-line { fill: none; stroke: var(--byo-ink-soft); stroke-width: 2; }
+.onto-graph-edge.is-dim { opacity: 0.18; }
+.onto-graph-edge-label {
+  font: var(--byo-text-3) var(--byo-font-mono); fill: var(--byo-ink);
+  text-anchor: middle; paint-order: stroke; stroke: var(--byo-panel);
+  stroke-width: 4px; stroke-linejoin: round;
+}
+.onto-graph-cardinality {
+  font: var(--byo-text-3) var(--byo-font-mono); fill: var(--byo-ink-soft);
+  text-anchor: middle; pointer-events: none; paint-order: stroke;
+  stroke: var(--byo-panel); stroke-width: 4px; stroke-linejoin: round;
+}
+.onto-graph-arrow { fill: var(--byo-ink); }
+.onto-graph-node { cursor: pointer; }
+.onto-graph-node.is-dim { opacity: 0.22; }
+.onto-graph-box {
+  fill: var(--byo-panel-raised); stroke: var(--byo-ink);
+  stroke-width: var(--byo-contour-w);
+}
+.onto-graph-node:hover .onto-graph-box { fill: var(--byo-field); }
+.onto-graph-node.is-selected .onto-graph-box {
+  fill: var(--byo-accent-brand); stroke: var(--byo-ink);
+  stroke-width: var(--byo-contour-w-strong);
+}
+.onto-graph-node:focus-visible .onto-graph-box {
+  stroke: var(--byo-accent-live); stroke-width: var(--byo-contour-w-strong);
+}
+.onto-graph-label {
+  font: 700 var(--byo-text-2) var(--byo-font-body); fill: var(--byo-ink);
+  text-anchor: middle; pointer-events: none;
+}
+.onto-graph-count {
+  font: var(--byo-text-3) var(--byo-font-mono); fill: var(--byo-ink-soft);
+  text-anchor: middle; pointer-events: none;
+}
+.onto-graph-node.is-selected .onto-graph-label,
+.onto-graph-node.is-selected .onto-graph-count { fill: var(--byo-ink-on-accent); }
+.onto-graph-hint { margin: 0; color: var(--byo-ink-soft); font: var(--byo-text-3) var(--byo-font-mono); }
+
 @media (max-width: 900px) {
   .onto-filters { flex-direction: column; align-items: stretch; }
   .onto-field input, .onto-field select { min-width: 0; width: 100%; }
   .onto-table { min-width: 0; }
   .onto-table th, .onto-table td { padding: 5px 6px; }
   .onto-pager { justify-content: space-between; }
+  .onto-graph-svg { height: min(55vh, 480px); }
+  .onto-graph-legend { display: none; }
 }
 @media (max-width: 420px) {
   .onto-tabs { width: 100%; }

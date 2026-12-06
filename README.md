@@ -98,18 +98,22 @@ as `byo-ontology/1` JSON.
 
 ### Ontology browser
 
-The **Ontology** view has three tabs. **Runs** projects the recorded `ontology_step` events into
-questions and their pipelines. **Types** lists every object type with its properties (keys marked),
-object count and the link types that touch it; clicking a type opens its property table, per-link
-counts and first page of objects. **Instances** filters by type, searches property text, pages
-through objects and opens one object's properties with its incoming and outgoing links. All of it is
-a read-only projection of the local store (`~/.byo/state.db` by default): nothing in the browser can
-import, edit or delete.
+The **Ontology** view has four tabs, with **Graph** first. **Graph** draws every object type as a
+node (name plus instance count) and every link type as a labelled arrow (API name and cardinality,
+e.g. `1 : N`), with self-loops and parallel edges kept distinct; click a node to open its type details,
+drag nodes or the canvas to arrange the view, scroll to zoom, and use **+ / − / Fit** to reset the
+viewport. **Runs** projects the recorded `ontology_step` events into questions and their pipelines.
+**Types** lists every object type with its properties (keys marked), object count and the link types
+that touch it; clicking a type opens its property table, per-link counts and cardinalities and first
+page of objects. **Instances** filters by type, searches property text, pages through objects and
+opens one object's properties with its incoming and outgoing links. All of it is a read-only
+projection of the local store (`~/.byo/state.db` by default): nothing in the browser can import, edit
+or delete.
 
 | Endpoint | Answers |
 | --- | --- |
-| `GET /api/ontology/types` | every object type with properties, object count and link types |
-| `GET /api/ontology/types/{api_name}` | one type, its first 50 objects and the count per touching link type |
+| `GET /api/ontology/types` | every object type with properties, object count and link types (each with its cardinality) |
+| `GET /api/ontology/types/{api_name}` | one type, its first 50 objects and the count and cardinality per touching link type |
 | `GET /api/ontology/objects?type=&page=&page_size=&q=` | one page of objects; `page_size` defaults to 50 and is capped at 200 |
 | `GET /api/ontology/objects/{object_id}` | one object with its incoming and outgoing links |
 

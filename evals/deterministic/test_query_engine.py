@@ -57,6 +57,42 @@ VOCAB = {
     ],
 }
 
+# The exact query a real ``ontology_ask`` run generated for the Lamna dataset.
+# Only the DISTINCT modifier is under test here; the vocabulary mirrors the
+# fixture so the shape can be asserted.
+HOSPITAL_VOCAB = {
+    "types": [
+        {"api_name": "VitalSignEquipment", "properties": ["EquipmentId"]},
+        {"api_name": "Patients", "properties": ["PatientId"]},
+        {"api_name": "Rooms", "properties": ["RoomId"]},
+        {"api_name": "Departments", "properties": ["DepartmentName"]},
+    ],
+    "link_types": [
+        {
+            "api_name": "assignedToPatient",
+            "source_api_name": "VitalSignEquipment",
+            "target_api_name": "Patients",
+        },
+        {
+            "api_name": "admittedTo",
+            "source_api_name": "Patients",
+            "target_api_name": "Rooms",
+        },
+        {
+            "api_name": "inDepartment",
+            "source_api_name": "Rooms",
+            "target_api_name": "Departments",
+        },
+    ],
+}
+
+HOSPITAL_DISTINCT_QUERY = (
+    "MATCH (e:VitalSignEquipment)-[:assignedToPatient]->(p:Patients)"
+    "-[:admittedTo]->(r:Rooms)-[:inDepartment]->(d:Departments)"
+    " WHERE d.DepartmentName = '外科服务科'"
+    " RETURN DISTINCT e"
+)
+
 
 def _compile(text: str, vocabulary: object = VOCAB) -> Plan:
     return compile_query(text, vocabulary=vocabulary)
@@ -390,6 +426,29 @@ def test_contract_example_three_compiles() -> None:
     assert plan.limit == DEFAULT_LIMIT
 
 
+def test_generated_hospital_distinct_query_compiles() -> None:
+    plan = _compile(HOSPITAL_DISTINCT_QUERY, HOSPITAL_VOCAB)
+    assert [node.type for node in plan.nodes] == [
+        "VitalSignEquipment",
+        "Patients",
+        "Rooms",
+        "Departments",
+    ]
+    assert [relation.type for relation in plan.rels] == [
+        "assignedToPatient",
+        "admittedTo",
+        "inDepartment",
+    ]
+    assert plan.distinct is True
+    assert [(item.kind, item.var) for item in plan.projection] == [("var", "e")]
+    assert isinstance(plan.where, WhereCompare)
+    assert (plan.where.left.prop, plan.where.op, plan.where.right.value) == (
+        "DepartmentName",
+        "=",
+        "外科服务科",
+    )
+
+
 def test_contract_example_refusal_set_offsets_to_the_construct() -> None:
     text = (
         'MATCH (p:Person)-[:MEMBER_OF]->(b:BuyingGroup) WHERE b.status = "active"'
@@ -522,10 +581,10 @@ REFUSALS = [
         "WHERE ",
     ),
     (
-        "MATCH (p:Person) RETURN DISTINCT p.name",
+        "MATCH (p:Person) RETURN p.name DISTINCT",
         "DISTINCT",
-        "DISTINCT",
-        "RETURN ",
+        "DISTINCT is only supported directly after RETURN",
+        "RETURN p.name ",
     ),
     ("OPTIONAL MATCH (p:Person) RETURN p.name", "OPTIONAL", "OPTIONAL", ""),
     (
@@ -759,6 +818,36 @@ def test_return_variable_and_alias() -> None:
     assert plan.projection[0].alias == "group"
 
 
+def test_return_distinct_sets_the_plan_flag() -> None:
+    plan = _compile("MATCH (p:Person) RETURN DISTINCT p.name")
+    assert plan.distinct is True
+    assert [(item.kind, item.var, item.prop) for item in plan.projection] == [
+        ("prop", "p", "name")
+    ]
+
+
+def test_return_without_distinct_leaves_the_flag_off() -> None:
+    plan = _compile("MATCH (p:Person) RETURN p.name")
+    assert plan.distinct is False
+
+
+def test_return_distinct_is_case_insensitive_and_keeps_aliases() -> None:
+    plan = _compile("MATCH (p:Person) RETURN distinct p.name AS name, p.age")
+    assert plan.distinct is True
+    assert [(item.alias, item.prop) for item in plan.projection] == [
+        ("name", "name"),
+        (None, "age"),
+    ]
+
+
+def test_return_distinct_requires_a_projection() -> None:
+    text = "MATCH (p:Person) RETURN DISTINCT"
+    error = _error(text)
+    assert error.category == "syntax"
+    assert error.message == "RETURN requires a projection"
+    assert error.offset == len(text)
+
+
 def test_count_star_default_and_alias() -> None:
     plan = _compile("MATCH (b:BuyingGroup)-[:MEMBER_OF]-(p:Person) RETURN COUNT(*)")
     assert (plan.projection[0].kind, plan.projection[0].alias) == ("count", None)
@@ -782,6 +871,65 @@ def test_count_of_expression_is_refused() -> None:
     assert error.category == "unsupported"
     assert "only COUNT(*)" in error.message
     assert error.offset == text.index("p.name")
+
+
+def test_count_distinct_variable_parses() -> None:
+    plan = _compile("MATCH (p:Person) RETURN COUNT(DISTINCT p)")
+    item = plan.projection[0]
+    assert (item.kind, item.var, item.prop, item.distinct) == ("count", "p", None, True)
+
+
+def test_count_distinct_property_is_case_insensitive_and_keeps_the_alias() -> None:
+    plan = _compile("MATCH (b:BuyingGroup) RETURN count(distinct b.region) AS regions")
+    item = plan.projection[0]
+    assert (item.kind, item.var, item.prop, item.alias, item.distinct) == (
+        "count",
+        "b",
+        "region",
+        "regions",
+        True,
+    )
+    assert explain(plan) == (
+        "MATCH (b:BuyingGroup) RETURN COUNT(DISTINCT b.region) AS regions LIMIT 50"
+    )
+
+
+def test_count_distinct_mixes_with_grouping_and_return_distinct() -> None:
+    plan = _compile(
+        "MATCH (p:Person) RETURN DISTINCT p.country, COUNT(DISTINCT p.status) AS statuses"
+        " ORDER BY p.country"
+    )
+    assert plan.distinct is True
+    assert [(item.kind, item.var, item.prop) for item in plan.projection] == [
+        ("prop", "p", "country"),
+        ("count", "p", "status"),
+    ]
+    assert explain(plan) == (
+        "MATCH (p:Person) RETURN DISTINCT p.country, COUNT(DISTINCT p.status) AS statuses"
+        " ORDER BY p.country LIMIT 50"
+    )
+
+
+def test_count_distinct_star_is_a_syntax_error() -> None:
+    text = "MATCH (p:Person) RETURN COUNT(DISTINCT *)"
+    error = _error(text)
+    assert error.category == "syntax"
+    assert "COUNT(DISTINCT *)" in error.message
+    assert error.offset == text.index("*")
+
+
+def test_count_distinct_validates_the_variable() -> None:
+    text = "MATCH (p:Person) RETURN COUNT(DISTINCT q)"
+    error = _error(text)
+    assert error.category == "syntax"
+    assert error.message == "unknown variable 'q'"
+
+
+def test_count_distinct_validates_the_property() -> None:
+    text = "MATCH (p:Person) RETURN COUNT(DISTINCT p.missing)"
+    error = _error(text)
+    assert error.category == "unknown property"
+    assert error.message == "unknown property 'missing' on type 'Person'"
 
 
 def test_unknown_aggregate_is_refused() -> None:
@@ -924,6 +1072,13 @@ def test_explain_renders_skip_and_booleans() -> None:
     )
 
 
+def test_explain_renders_return_distinct() -> None:
+    plan = _compile("MATCH (p:Person) RETURN DISTINCT p.country ORDER BY p.country")
+    assert explain(plan) == (
+        "MATCH (p:Person) RETURN DISTINCT p.country ORDER BY p.country LIMIT 50"
+    )
+
+
 # -- plan shape and vocabulary shapes -------------------------------------
 
 
@@ -937,6 +1092,7 @@ def test_plan_is_a_frozen_dataclass_with_the_documented_fields() -> None:
         "order",
         "limit",
         "skip",
+        "distinct",
     ]
     with pytest.raises(dataclasses.FrozenInstanceError):
         plan.limit = 1  # type: ignore[misc]

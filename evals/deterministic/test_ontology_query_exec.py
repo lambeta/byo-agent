@@ -67,7 +67,7 @@ def _seed_graph(store: OntologyStore) -> None:
     store.create_link_type("buys", "Buyer", "BuyingGroup", cardinality="many_to_many")
     store.create_link_type("leads", "Person", "BuyingGroup", cardinality="many_to_one")
     store.create_link_type("contacts", "Person", "BuyingGroup", cardinality="many_to_many")
-    store.create_link_type("supplies", "Supplier", "BuyingGroup", cardinality="one_to_many")
+    store.create_link_type("supplies", "Supplier", "BuyingGroup", cardinality="many_to_one")
 
     buyers = {
         "BUY-1": store.create_object(
@@ -322,6 +322,54 @@ def test_count_star_mixed_with_non_aggregate_returns_grouped_counts(conn, seeded
     )
 
 
+def test_count_distinct_counts_ten_bindings_as_five_people(conn, seeded):
+    # The second hop makes every contact edge pair with both people in the group:
+    # ten bindings in total, but only five distinct Person objects.
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person)-[:contacts]->(b:BuyingGroup)<-[:contacts]-(other:Person) "
+        "RETURN COUNT(DISTINCT p) AS people",
+        columns=("people",),
+        rows=((5,),),
+    )
+
+
+def test_count_distinct_property_counts_per_group(conn, seeded):
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person)-[:contacts]->(b:BuyingGroup) "
+        "WHERE p.country IS NOT NULL "
+        "RETURN b.name AS name, COUNT(DISTINCT p.country) AS countries ORDER BY name",
+        columns=("name", "countries"),
+        rows=(("North", 1), ("South", 1), ("West", 2)),
+    )
+
+
+def test_count_distinct_property_without_alias_names_the_column(conn, seeded):
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) WHERE p.country IS NOT NULL "
+        "RETURN COUNT(DISTINCT p.country)",
+        columns=("count(distinct p.country)",),
+        rows=((3,),),
+    )
+
+
+def test_count_distinct_mixes_with_count_star_and_return_distinct(conn, seeded):
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person)-[:contacts]->(b:BuyingGroup) "
+        "RETURN DISTINCT b.status AS status, COUNT(*) AS rows, "
+        "COUNT(DISTINCT p) AS people ORDER BY status",
+        columns=("status", "rows", "people"),
+        rows=(("active", 5, 4), ("paused", 1, 1)),
+    )
+
+
 def test_skip_and_order_by_desc(conn, seeded):
     _assert_result(
         conn,
@@ -336,6 +384,68 @@ def test_skip_and_order_by_desc(conn, seeded):
         "MATCH (b:BuyingGroup) RETURN b.name AS name ORDER BY name LIMIT 2 SKIP 2",
         columns=("name",),
         rows=(("North",), ("South",)),
+    )
+
+
+def test_return_distinct_dedupes_projected_rows_keeping_first_occurrence(conn, seeded):
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) RETURN DISTINCT p.active AS active",
+        columns=("active",),
+        rows=((True,), (False,)),
+    )
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person)-[:contacts]->(b:BuyingGroup) "
+        "RETURN DISTINCT p.country AS country, b.status AS status",
+        columns=("country", "status"),
+        rows=(("CN", "active"), ("DE", "active"), ("US", "paused"), (None, "active")),
+    )
+
+
+def test_return_distinct_applies_before_limit_and_order(conn, seeded):
+    # Four persons are active: if LIMIT ran before dedupe, it would keep only
+    # duplicate rows and return a single active row.
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) RETURN DISTINCT p.active AS active LIMIT 2",
+        columns=("active",),
+        rows=((True,), (False,)),
+    )
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) RETURN DISTINCT p.active AS active ORDER BY active LIMIT 1",
+        columns=("active",),
+        rows=((False,),),
+    )
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) RETURN DISTINCT p.country AS country ORDER BY country LIMIT 5 SKIP 1",
+        columns=("country",),
+        rows=(("DE",), ("US",), (None,)),
+    )
+
+
+def test_return_distinct_leaves_count_star_grouping_unchanged(conn, seeded):
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (b:BuyingGroup)<-[:contacts]-(p:Person) "
+        "RETURN DISTINCT b.status AS status, COUNT(*) AS people ORDER BY status",
+        columns=("status", "people"),
+        rows=(("active", 5), ("paused", 1)),
+    )
+    _assert_result(
+        conn,
+        seeded,
+        "MATCH (p:Person) RETURN DISTINCT COUNT(*) AS total",
+        columns=("total",),
+        rows=((5,),),
     )
 
 
@@ -455,3 +565,28 @@ def test_too_broad_when_candidates_exceed_20000(conn, store):
     assert caught.value.category == "too broad"
     assert caught.value.message == "too many candidates (20001 > 20000)"
     assert caught.value.offset is None
+
+
+def test_count_distinct_patients_in_department_on_the_lamna_dataset(home):
+    # The real second failure from the trajectory: a node count across a three-hop
+    # path. Department 5 (Oncology) has rooms 16, 17 and 18 holding five patients.
+    from byo.db import connect
+    from examples.lamna_healthcare.load import load
+
+    load(home)
+    connection = connect(home)
+    try:
+        store = OntologyStore(connection)
+        result = execute(
+            connection,
+            compile_query(
+                "MATCH (p:Patients)-[:admittedTo]->(r:Rooms)-[:inDepartment]->(d:Departments)"
+                " WHERE d.DepartmentId = 5 RETURN count(DISTINCT p) AS patientCount",
+                vocabulary=store.vocabulary(),
+            ),
+        )
+    finally:
+        connection.close()
+
+    assert result.columns == ("patientCount",)
+    assert result.rows == ((5,),)
